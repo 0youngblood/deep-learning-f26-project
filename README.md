@@ -1,1 +1,1 @@
-# deep-learning-f26-project
+# Columbia Applied Deep Learning & AI — Fall 2026
