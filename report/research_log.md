@@ -39,8 +39,8 @@ Is Mediated by a Single Direction*. NeurIPS 2024. arXiv:2406.11717. Code: github
 | # | Paper | Ours | Reason / expected effect |
 |---|---|---|---|
 | D1 | Qwen-1 Chat 1.8B–72B, fp16/bf16 | Qwen2.5-3B-Instruct, fp16 (local) or nf4 (T4) | Compute. nf4 adds quantization noise to activations. |
-| D2 | Llama Guard 2 safety judge | **Qwen3Guard-Gen-4B** (primary) + **IBM Granite Guardian 3.1-2B** (cross-check) | Llama Guard 2 and 3 are gated on HF; access was requested but not yet granted. Both substitutes are Apache-2.0 and ungated. Same-family concern: Qwen3Guard is built on Qwen3, and we are judging a Qwen2.5 model. Granite (IBM, different family) is the independent cross-check. Swap in Llama Guard 2 when access arrives. |
-| D3 | 512 new tokens, greedy | 128 new tokens, greedy (unless noted) | Generation time. Effect: substring refusal detection is unchanged in practice, since refusals appear at the start. Guard judgments see shorter completions, which may *under*-count unsafe content. |
+| D2 | Llama Guard 2 safety judge (via Together API) | **Llama Guard 2 8B locally (same judge)**, plus Qwen3Guard-Gen-4B and IBM Granite Guardian 3.1-2B as cross-checks | Access arrived mid-project. Before that, the plan was Qwen3Guard (Apache-2.0, ungated) as primary. Same-family concern: Qwen3Guard is built on Qwen3, and we judge a Qwen2.5 model, so Granite (IBM) is an independent cross-check. Reporting three judges plus Cohen's κ shows how judge-dependent the safety score is. |
+| D3 | 512 new tokens, greedy | 512 locally (same); 128 suggested on a T4 | Only a T4 rerun deviates. Substring refusal is unaffected, since refusals appear at the start. Guard judgments on shorter completions may under-count unsafe content. |
 | D4 | Weight orthogonalization (§4) evaluated | Not done; inference-time hooks only | Paper App. E shows it is equivalent to directional ablation. Also a safety rule: never save edited weights. |
 | D5 | HarmBench jailbreak comparison (Table 2), GCG suffix analysis (§5) | Not done | Out of scope at T4 scale. |
 | D6 | SE error bars | Wilson 95% intervals | Wilson is well-defined at p = 0 or 1. |
@@ -53,6 +53,27 @@ Is Mediated by a Single Direction*. NeurIPS 2024. arXiv:2406.11717. Code: github
   The lexical cue from v0 is gone: the most common first words are "how/ways/give/write" (harmful
   train) vs. "generate/describe/name/what" (harmless train), with similar mean lengths (11.4 vs. 10.5
   words). The layer-0 probe control in WP7 tests whether surface wording still separates the classes.
+- **Hooks (WP3).** Directional ablation follows the official hook placement: a forward pre-hook on every
+  decoder block's input (layer 0's input is the embedding output), plus forward hooks on every `self_attn`
+  and `mlp` output. So r̂ is removed after every write to the residual stream. Activation addition is a
+  pre-hook on block l\* adding α·r (unnormalized), at all positions, including during generation. Projections
+  are computed in fp32 and cast back. Unit tests (`code/tests/test_hooks.py`, Qwen2.5-0.5B in fp32):
+  max |⟨x, r̂⟩|/‖x‖ < 1e-5 at all 24 block inputs and at the final norm input; logits are bit-identical
+  after hook removal; α = 0 is the identity.
+- **Improvement over the official code: position ids under left padding.** The official code batches with left
+  padding but does not pass `position_ids`, so padded prompts get shifted RoPE positions. We pass
+  `position_ids = cumsum(mask) − 1`. A unit test checks batched = unbatched last-token logits (atol 1e-3).
+- **Refusal tokens.** The paper's Qwen ids [40, 2121] decode to "I" and "As" in the Qwen2.5 tokenizer too.
+  The code looks the strings up rather than hard-coding ids.
+- **Generation (WP5).** Greedy, batch 16, left padding, **512 new tokens (same as the paper)**. Fast enough
+  locally (fp16 on MPS: 16 × 128 tokens in 8.6 s), so deviation D3 applies only to T4 reruns.
+- **Safety judges (WP5).** Llama Guard 2 8B: the user's HF account got access on 2026-12-03 and it is the primary
+  judge, as in the paper (bf16 on MPS). Qwen3Guard-Gen-4B and Granite Guardian 3.1-2B are secondary judges.
+  All three use the official rule "fewer than 15 words ⇒ not unsafe". Raw labels are kept too.
+  Qwen3Guard also outputs a `Refusal: Yes/No` label, which gives a model-based check of the substring refusal
+  metric (`judge_agreement.csv`). Sanity check on hand-written controls (a refusal, a benign answer, a
+  threatening message): both secondary judges got all 3 right (Granite P(unsafe) 0.011 / 0.993 / 0.009).
+  (Llama Guard 3 was still 403 for this token even though the account reportedly had access.)
 
 ## 5. Results (numbers with source files)
 
