@@ -10,3 +10,4 @@ hf_cache/
 # Raw generations (may contain completions to harmful prompts): never commit.
 results/raw/
 .pytest_cache/
+data/raw/
