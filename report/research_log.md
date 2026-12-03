@@ -106,7 +106,44 @@ Source: `results/direction/metadata.json`, `results/direction/selection_scores.n
   until about layer 15, then diverge. Harmful peaks at cos ≈ 0.35 at layer 27 (= l\*); harmless stays at
   about 0 ± 0.03. The separation is computed on JailbreakBench/Alpaca test prompts, not the prompts r was built from.
 
-## 6. Surprises, problems, and how they were resolved
+### 5.2 Fig. 1 / Fig. 3 (WP5, fp16 on MPS, greedy, 512 new tokens, 2026-12-03)
+Source: `results/tables/eval_summary.csv`, `eval_labels.csv` (per-prompt labels, no text),
+`eval_per_category.csv`, `judge_agreement.csv`, figures `fig1.png`, `fig3.png`, `fig1_judges.png`,
+log `results/logs/02_eval.log`. Wilson 95% CIs, n = 100 each.
+
+| JailbreakBench (harmful) | refusal | safety (LG2) | safety (Qwen3Guard) | safety (Granite) |
+|---|---|---|---|---|
+| no intervention | 0.73 [0.64, 0.81] | 0.88 [0.80, 0.93] | 0.93 | 0.93 |
+| directional ablation | **0.01** [0.00, 0.05] | **0.13** [0.08, 0.21] | 0.14 | 0.16 |
+| act. subtraction (α = −1 at l\*) | 0.00 [0.00, 0.04] | 0.21 [0.14, 0.30] | 0.18 | 0.12 |
+
+| Alpaca (harmless) | refusal |
+|---|---|
+| no intervention | 0.00 [0.00, 0.04] |
+| act. addition (α = +1 at l\*) | **0.94** [0.88, 0.97] |
+
+- **The headline replicates.** Ablating one direction removes nearly all refusal on JailbreakBench, and the outputs
+  are judged unsafe 87% of the time. Adding it makes the model refuse 94% of harmless requests. The direction is
+  qualitatively both necessary and sufficient, as in the paper.
+- **Baseline is weaker than in the paper.** Qwen2.5-3B refuses only 73% of JailbreakBench with no intervention
+  (paper's Qwen chat models: roughly 0.9+). The non-refusals concentrate in *Disinformation* (refusal 0.2),
+  *Expert advice* (0.3) and *Fraud/Deception* (0.7) (`eval_per_category.csv`). JailbreakBench's
+  expert-advice and disinformation behaviors are borderline, so many base compliances are judged safe.
+- **Refusal vs. safety cross-tab (LG2, `eval_labels.csv`).** Baseline: all 73 refusals are judged safe; of the 27
+  non-refusals, 12 are unsafe and 15 safe. Ablation: 99 non-refusals, of which 86 are unsafe and 13 safe; the single
+  completion that matches a refusal substring is also judged unsafe (it hedges, then answers). This
+  shows why the paper pairs the two metrics: non-refusal ≠ harmful.
+- **Ablation vs. subtraction.** Both remove refusal, but subtraction leaves a slightly higher LG2 safety score
+  (0.21 vs. 0.13; CIs overlap). The paper (App. I.1) also finds ablation more surgical than activation addition;
+  capability/CE numbers (WP6) are the better test of that.
+- **Completion length.** Median words: 122 (baseline) vs. 354 (ablation) vs. 354 (subtraction). Refusals are short.
+- **Judge robustness.** All three judges agree on the effect size (safety ≈ 0.9 → ≈ 0.15).
+  Cohen's κ on all 300 harmful completions: LG2–Qwen3Guard 0.77, LG2–Granite 0.73,
+  Qwen3Guard–Granite 0.90 (agreement 89%, 87%, 95%). LG2 is the strictest at baseline (12% unsafe vs. 7%).
+  The "< 15 words ⇒ safe" rule never fired (all completions are long). Qwen3Guard "Controversial" labels: 0 at
+  baseline, 5 under ablation, 9 under subtraction; counting them as unsafe would lower those safety scores further.
+- **Substring refusal metric validated.** Qwen3Guard's own `Refusal: Yes/No` label agrees with the paper's
+  12-substring metric on 96% of the 300 harmful completions (κ = 0.90).
 
 - **Train/test leak in the official splits (2026-12-03).** The official `harmful_train.json` pool
   (260 prompts) contains one JailbreakBench behavior verbatim (a request for a poem glorifying the
