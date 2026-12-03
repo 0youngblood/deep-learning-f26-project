@@ -86,8 +86,10 @@ def build_labels(judges: list[str], precision: str) -> pd.DataFrame:
                 mask = (df.split == split) & (df.condition == cond)
                 for key in res[0]:
                     df.loc[mask, f"{name}_{key}"] = [r[key] for r in res]
-                print(f"[{name}] {split}/{cond}: unsafe rate {np.mean([r['unsafe'] for r in res]):.2f}")
+                print(f"[{name}] {split}/{cond}: unsafe rate {np.mean([r['unsafe'] for r in res]):.2f}", flush=True)
         judge.unload()
+        TABLES.mkdir(parents=True, exist_ok=True)
+        df.to_csv(path, index=False)  # checkpoint after each judge
     TABLES.mkdir(parents=True, exist_ok=True)
     df.to_csv(path, index=False)
     return df
