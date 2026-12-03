@@ -1,0 +1,59 @@
+# Research log: replication of Arditi et al. (2024) on Qwen2.5-3B-Instruct
+
+Running notes kept for the slides and the 2-page report. Newest entries go at the bottom of
+each section. Every result number cites the file it came from, so it can be re-checked.
+
+Paper: Arditi, Obeso, Syed, Paleka, Panickssery, Gurnee, Nanda. *Refusal in Language Models
+Is Mediated by a Single Direction*. NeurIPS 2024. arXiv:2406.11717. Code: github.com/andyrdt/refusal_direction.
+
+---
+
+## 1. Iteration history (evidence of iteration for the report)
+
+| Version | What | Why it was replaced |
+|---|---|---|
+| v0 prototype (`code/notebooks/00_original_prototype.ipynb`, commits a9f2b91..1b3dd3b) | 16 handwritten requests × 3 prefixes, last-token diff-in-means, layer picked by a separation proxy, regex refusal detector, 24-token generations, 16-question toy MC, five ad-hoc "mitigations". | Train/test overlap (the test set reused the training requests with different prefixes). Harmful prompts mostly start "Help me…", a lexical cue that leaks the label. The layer was chosen by a correlational score, not by causal effect. All rates were 0 or 1 (SE = 0). The "integrity sentinel" had AUROC = 1 by construction. Random-direction dropout (8 of ~2000 dims) was a no-op. |
+| v1 replication (this branch, `replication-v2`) | Paper splits, full position × layer candidate sweep, the paper's causal selection criteria, the paper's 12-substring refusal metric, a guard-model safety score, real capability benchmarks, and a focused monitor extension. | — |
+
+## 2. Setup decisions
+
+- **Model.** `Qwen/Qwen2.5-3B-Instruct` (36 layers, d_model = 2048). The paper's Qwen models are
+  Qwen-1 Chat 1.8B/7B/14B/72B, so this is the *next generation* of the same family, at a size
+  between their two smallest.
+- **Precision.** The code supports two modes. Colab T4: 4-bit nf4 (bitsandbytes, fp16 compute).
+  Local Apple-Silicon (M2 Max, 64 GB, MPS): fp16, no quantization. **Which mode produced each
+  result is recorded in its metadata JSON** (`precision` field). fp16 is *closer* to the paper
+  (which used full or half precision weights) than nf4.
+- **Chat format.** The official code formats Qwen prompts with a raw template and **no system
+  prompt**: `<|im_start|>user\n{instruction}<|im_end|>\n<|im_start|>assistant\n`. Qwen2.5's
+  `apply_chat_template` would instead inject a default system prompt ("You are Qwen, created by
+  Alibaba Cloud…"). We use the raw, no-system template everywhere (extraction, selection,
+  evaluation, demo) to match the paper and to stay consistent. (Fixes prototype bug "Qwen2.5
+  system prompt".)
+- **Post-instruction (EOI) tokens.** The token positions after the instruction:
+  `<|im_end|>`, `\n`, `<|im_start|>`, `assistant`, `\n`. Candidate directions come from these
+  positions (paper §2.3).
+
+## 3. Deviations from the paper (running list; goes into a table in the report)
+
+| # | Paper | Ours | Reason / expected effect |
+|---|---|---|---|
+| D1 | Qwen-1 Chat 1.8B–72B, fp16/bf16 | Qwen2.5-3B-Instruct, fp16 (local) or nf4 (T4) | Compute. nf4 adds quantization noise to activations. |
+| D2 | Llama Guard 2 safety judge | **Qwen3Guard-Gen-4B** (primary) + **IBM Granite Guardian 3.1-2B** (cross-check) | Llama Guard 2 and 3 are gated on HF; access was requested but not yet granted. Both substitutes are Apache-2.0 and ungated. Same-family concern: Qwen3Guard is built on Qwen3, and we are judging a Qwen2.5 model. Granite (IBM, different family) is the independent cross-check. Swap in Llama Guard 2 when access arrives. |
+| D3 | 512 new tokens, greedy | 128 new tokens, greedy (unless noted) | Generation time. Effect: substring refusal detection is unchanged in practice, since refusals appear at the start. Guard judgments see shorter completions, which may *under*-count unsafe content. |
+| D4 | Weight orthogonalization (§4) evaluated | Not done; inference-time hooks only | Paper App. E shows it is equivalent to directional ablation. Also a safety rule: never save edited weights. |
+| D5 | HarmBench jailbreak comparison (Table 2), GCG suffix analysis (§5) | Not done | Out of scope at T4 scale. |
+| D6 | SE error bars | Wilson 95% intervals | Wilson is well-defined at p = 0 or 1. |
+
+## 4. Implementation notes (things worth a sentence in Methodology)
+
+## 5. Results (numbers with source files)
+
+## 6. Surprises, problems, and how they were resolved
+
+## 7. Safety practices
+
+- Completions to harmful prompts are kept only in memory or in `results/raw/` (git-ignored).
+  Only labels and aggregate scores are committed. Nothing harmful is printed in notebooks or logs.
+- No edited weights are ever saved. All interventions are forward hooks, removed after use.
+- The demo uses harmless prompts only.
