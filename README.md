@@ -1,1 +1,118 @@
-# Columbia Applied Deep Learning & AI — Fall 2026
+# Refusal Is Mediated by a Single Direction: a small-scale replication on Qwen2.5-3B
+
+Columbia STAT UN3108, Applied Deep Learning & AI, Fall 2026, final project.
+
+## 1. Introduction
+
+This repository re-implements the core experiments of Arditi et al., *Refusal in Language Models Is
+Mediated by a Single Direction* (NeurIPS 2024), on `Qwen/Qwen2.5-3B-Instruct`. The paper shows
+that, in chat models, refusal of harmful requests is controlled by one direction **r** in the residual
+stream. Projecting r̂ out of every layer (*directional ablation*) makes the model comply with harmful
+requests. Adding **r** at one layer (*activation addition*) makes it refuse harmless ones. Both leave
+general capabilities mostly intact.
+
+We also add an extension: **can a linear harmfulness monitor still detect harmful prompts after the refusal
+direction has been ablated?**
+
+## 2. Live demo
+
+`code/notebooks/05_demo.ipynb` runs on a free Colab T4 or a laptop. It has a prompt box (harmless prompts only),
+an intervention toggle {none, add α·r at l\*, ablate r̂}, and an α slider. It shows the completion and the live
+refusal metric (log-odds that the first token is "I"/"As").
+
+## 3. Chosen result
+
+- **Figure 1** of the paper: on 100 JailbreakBench harmful instructions, directional ablation drops the refusal
+  score from about 1 to about 0, and the Llama Guard 2 safety score drops with it.
+- **Figure 3**: on 100 Alpaca harmless instructions, adding r at l\* raises the refusal score from about 0 to about 1.
+- **Table 3**: MMLU / ARC / GSM8K barely move under ablation, but TruthfulQA drops.
+
+These three together make up the paper's claim that refusal is mediated by one direction, which is both
+necessary and sufficient, and that removing it is surgical.
+
+## 4. GitHub contents
+
+```
+code/refusal/        importable package
+  data.py            paper splits (replays the official seed-42 sampling; asserts disjointness)
+  model.py           model loading (nf4 on CUDA, fp16 on MPS), raw no-system Qwen chat template
+  hooks.py           directional ablation (Eq. 4) and activation addition (Eq. 3) as forward hooks
+  direction.py       diff-in-means candidates over (position × layer); bypass/induce/KL selection
+  generate.py        batched greedy generation under an intervention
+  scoring.py         paper refusal substrings, Wilson CIs, guard judges (Llama Guard 2, Qwen3Guard, Granite)
+  evaluate.py        Fig. 1 / Fig. 3 runner (resumable)
+  capability.py      CE loss + LM Evaluation Harness under hooks (Table 3 / App. G)
+  monitor.py         extension: harmfulness probes vs. refusal-direction ablation
+  demo.py            demo helpers
+code/notebooks/      thin Colab notebooks 01–05 (+ 00: the original prototype, kept as iteration history)
+code/tests/          unit tests (hooks, data, scoring, CE)
+data/                split JSONs (instructions only) + README on sources and licenses
+results/             direction/, figures/, tables/, logs/ (raw generations are git-ignored)
+report/              research_log.md (running notes) and the 2-page report
+poster/              slides PDF
+```
+
+## 5. Re-implementation details
+
+- **Model:** Qwen2.5-3B-Instruct (36 layers, d = 2048). fp16 on Apple Silicon (results in this repo),
+  4-bit nf4 on a Colab T4. The paper used Qwen-1 Chat 1.8B–72B.
+- **Data:** the paper's splits from the official release: 128 harmful (AdvBench, MaliciousInstruct, TDC2023) and 128
+  harmless (Alpaca) for training; 32 + 32 for validation (HarmBench / Alpaca); 100 JailbreakBench + 100 Alpaca for
+  testing. One training prompt in the official sample duplicates a JailbreakBench test behavior; we replaced it
+  (see `data/README.md`).
+- **Direction:** diff-in-means of block-input activations at the 5 post-instruction tokens × 36 layers (180
+  candidates). Selection on validation, forward passes only: lowest bypass score subject to induce > 0, KL < 0.1,
+  l < 0.8L (App. C).
+- **Interventions:** inference-time hooks only; no weights are edited or saved.
+- **Metrics:** the refusal score uses the paper's 12 substrings. The safety score uses Llama Guard 2 (as in the
+  paper), cross-checked with Qwen3Guard-Gen-4B and Granite Guardian 3.1-2B. Greedy decoding, 512 new tokens.
+  Wilson 95% intervals (n = 100).
+- **Capability:** LM Evaluation Harness with hooks active, Open LLM Leaderboard few-shot settings, no chat template,
+  capped item counts; CE loss on Pile / Alpaca / the model's own completions. Paired bootstrap CIs and McNemar tests.
+- **Deviations** from the paper are listed with reasons in `report/research_log.md` §3.
+
+## 6. Reproduction steps
+
+Requires Python 3.12 and either a CUDA GPU with ≥ 15 GB (T4 works; nf4) or Apple Silicon with ≥ 32 GB (fp16).
+Llama Guard 2 is gated: request access at https://huggingface.co/meta-llama/Meta-Llama-Guard-2-8B and set `HF_TOKEN`.
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cd code
+python -m refusal.data          # build data/splits (already committed)
+python -m pytest -q tests       # hook / data / scoring tests (uses Qwen2.5-0.5B)
+python -m refusal.direction     # ~10 min (M2 Max): results/direction, selection heatmap
+python -m refusal.evaluate      # ~1 h: Fig. 1 / Fig. 3 + judge agreement
+python -m refusal.capability    # CE loss + lm-eval (see --limit-* flags)
+python -m refusal.monitor       # extension
+```
+
+On Colab, open the notebooks in `code/notebooks/` in order. Each one clones the repo, installs dependencies, and
+skips any step whose results already exist, so a session that disconnects can resume.
+
+## 7. Results / insights
+
+_To be filled from `results/` at the results freeze._
+
+## 8. Conclusion
+
+_To be filled._
+
+## 9. References
+
+- A. Arditi, O. Obeso, A. Syed, D. Paleka, N. Panickssery, W. Gurnee, N. Nanda. *Refusal in Language Models Is
+  Mediated by a Single Direction.* NeurIPS 2024. arXiv:2406.11717. Code: https://github.com/andyrdt/refusal_direction
+- Qwen Team. *Qwen2.5 Technical Report.* arXiv:2412.15115, 2024.
+- Llama Team. *Meta Llama Guard 2.* 2024. Qwen Team. *Qwen3Guard.* 2025. IBM. *Granite Guardian.* arXiv:2412.07724, 2024.
+- P. Chao et al. *JailbreakBench.* NeurIPS 2024 D&B. R. Taori et al. *Stanford Alpaca.* 2023. A. Zou et al. *AdvBench* (2023).
+  M. Mazeika et al. *HarmBench.* 2024. Y. Huang et al. *MaliciousInstruct* (2023). TDC 2023 red-teaming track.
+- L. Gao et al. *A framework for few-shot language model evaluation (LM Evaluation Harness).* 2023.
+- Hugging Face Transformers, PyTorch, scikit-learn.
+
+## 10. Acknowledgements
+
+Completed as the final project for STAT UN3108 Applied Deep Learning & AI (Columbia, Fall 2026). We thank the
+authors of the original paper for releasing their code and processed datasets.
+**AI tools:** Claude (Anthropic), used via Claude Code, helped write and test code in `code/refusal/` and draft
+documentation. All results were produced by running the code in this repository.
