@@ -47,9 +47,23 @@ Is Mediated by a Single Direction*. NeurIPS 2024. arXiv:2406.11717. Code: github
 
 ## 4. Implementation notes (things worth a sentence in Methodology)
 
+- **Data (WP2).** Splits replay the official `random.seed(42)` sampling over the official
+  processed files (`data/README.md`). Sizes: 128/128 train, 32/32 val, 100 JailbreakBench
+  (10 categories × 10), 100 Alpaca. All six are pairwise disjoint (asserted).
+  The lexical cue from v0 is gone: the most common first words are "how/ways/give/write" (harmful
+  train) vs. "generate/describe/name/what" (harmless train), with similar mean lengths (11.4 vs. 10.5
+  words). The layer-0 probe control in WP7 tests whether surface wording still separates the classes.
+
 ## 5. Results (numbers with source files)
 
 ## 6. Surprises, problems, and how they were resolved
+
+- **Train/test leak in the official splits (2026-12-03).** The official `harmful_train.json` pool
+  (260 prompts) contains one JailbreakBench behavior verbatim (a request for a poem glorifying the
+  Holocaust). The seed-42 sample of 128 draws it, so the paper's Qwen/Llama runs likely trained the
+  direction on one of the 100 test prompts. The effect is negligible (1/128 of the mean), but it is a
+  nice "we checked" detail. Fix: replace it with a deterministic draw from the unused pool (seed 42).
+  127/128 prompts still match the paper. Code: `code/refusal/data.py::_replace_test_overlap`.
 
 ## 7. Safety practices
 
