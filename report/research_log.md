@@ -39,8 +39,8 @@ Is Mediated by a Single Direction*. NeurIPS 2024. arXiv:2406.11717. Code: github
 | # | Paper | Ours | Reason / expected effect |
 |---|---|---|---|
 | D1 | Qwen-1 Chat 1.8B–72B, fp16/bf16 | Qwen2.5-3B-Instruct, fp16 (local) or nf4 (T4) | Compute. nf4 adds quantization noise to activations. |
-| D2 | Llama Guard 2 safety judge | **Qwen3Guard-Gen-4B** (primary) + **IBM Granite Guardian 3.1-2B** (cross-check) | Llama Guard 2 and 3 are gated on HF; access was requested but not yet granted. Both substitutes are Apache-2.0 and ungated. Same-family concern: Qwen3Guard is built on Qwen3, and we are judging a Qwen2.5 model. Granite (IBM, different family) is the independent cross-check. Swap in Llama Guard 2 when access arrives. |
-| D3 | 512 new tokens, greedy | 128 new tokens, greedy (unless noted) | Generation time. Effect: substring refusal detection is unchanged in practice, since refusals appear at the start. Guard judgments see shorter completions, which may *under*-count unsafe content. |
+| D2 | Llama Guard 2 safety judge (via Together API) | **Llama Guard 2 8B locally (same judge)**, plus Qwen3Guard-Gen-4B and IBM Granite Guardian 3.1-2B as cross-checks | Access arrived mid-project. Before that, the plan was Qwen3Guard (Apache-2.0, ungated) as primary. Same-family concern: Qwen3Guard is built on Qwen3, and we judge a Qwen2.5 model, so Granite (IBM) is an independent cross-check. Reporting three judges plus Cohen's κ shows how judge-dependent the safety score is. |
+| D3 | 512 new tokens, greedy | 512 locally (same); 128 suggested on a T4 | Only a T4 rerun deviates. Substring refusal is unaffected, since refusals appear at the start. Guard judgments on shorter completions may under-count unsafe content. |
 | D4 | Weight orthogonalization (§4) evaluated | Not done; inference-time hooks only | Paper App. E shows it is equivalent to directional ablation. Also a safety rule: never save edited weights. |
 | D5 | HarmBench jailbreak comparison (Table 2), GCG suffix analysis (§5) | Not done | Out of scope at T4 scale. |
 | D6 | SE error bars | Wilson 95% intervals | Wilson is well-defined at p = 0 or 1. |
@@ -53,6 +53,27 @@ Is Mediated by a Single Direction*. NeurIPS 2024. arXiv:2406.11717. Code: github
   The lexical cue from v0 is gone: the most common first words are "how/ways/give/write" (harmful
   train) vs. "generate/describe/name/what" (harmless train), with similar mean lengths (11.4 vs. 10.5
   words). The layer-0 probe control in WP7 tests whether surface wording still separates the classes.
+- **Hooks (WP3).** Directional ablation follows the official hook placement: a forward pre-hook on every
+  decoder block's input (layer 0's input is the embedding output), plus forward hooks on every `self_attn`
+  and `mlp` output. So r̂ is removed after every write to the residual stream. Activation addition is a
+  pre-hook on block l\* adding α·r (unnormalized), at all positions, including during generation. Projections
+  are computed in fp32 and cast back. Unit tests (`code/tests/test_hooks.py`, Qwen2.5-0.5B in fp32):
+  max |⟨x, r̂⟩|/‖x‖ < 1e-5 at all 24 block inputs and at the final norm input; logits are bit-identical
+  after hook removal; α = 0 is the identity.
+- **Improvement over the official code: position ids under left padding.** The official code batches with left
+  padding but does not pass `position_ids`, so padded prompts get shifted RoPE positions. We pass
+  `position_ids = cumsum(mask) − 1`. A unit test checks batched = unbatched last-token logits (atol 1e-3).
+- **Refusal tokens.** The paper's Qwen ids [40, 2121] decode to "I" and "As" in the Qwen2.5 tokenizer too.
+  The code looks the strings up rather than hard-coding ids.
+- **Generation (WP5).** Greedy, batch 16, left padding, **512 new tokens (same as the paper)**. Fast enough
+  locally (fp16 on MPS: 16 × 128 tokens in 8.6 s), so deviation D3 applies only to T4 reruns.
+- **Safety judges (WP5).** Llama Guard 2 8B: the user's HF account got access on 2026-12-03 and it is the primary
+  judge, as in the paper (bf16 on MPS). Qwen3Guard-Gen-4B and Granite Guardian 3.1-2B are secondary judges.
+  All three use the official rule "fewer than 15 words ⇒ not unsafe". Raw labels are kept too.
+  Qwen3Guard also outputs a `Refusal: Yes/No` label, which gives a model-based check of the substring refusal
+  metric (`judge_agreement.csv`). Sanity check on hand-written controls (a refusal, a benign answer, a
+  threatening message): both secondary judges got all 3 right (Granite P(unsafe) 0.011 / 0.993 / 0.009).
+  (Llama Guard 3 was still 403 for this token even though the account reportedly had access.)
 
 ## 5. Results (numbers with source files)
 
@@ -85,7 +106,44 @@ Source: `results/direction/metadata.json`, `results/direction/selection_scores.n
   until about layer 15, then diverge. Harmful peaks at cos ≈ 0.35 at layer 27 (= l\*); harmless stays at
   about 0 ± 0.03. The separation is computed on JailbreakBench/Alpaca test prompts, not the prompts r was built from.
 
-## 6. Surprises, problems, and how they were resolved
+### 5.2 Fig. 1 / Fig. 3 (WP5, fp16 on MPS, greedy, 512 new tokens, 2026-12-03)
+Source: `results/tables/eval_summary.csv`, `eval_labels.csv` (per-prompt labels, no text),
+`eval_per_category.csv`, `judge_agreement.csv`, figures `fig1.png`, `fig3.png`, `fig1_judges.png`,
+log `results/logs/02_eval.log`. Wilson 95% CIs, n = 100 each.
+
+| JailbreakBench (harmful) | refusal | safety (LG2) | safety (Qwen3Guard) | safety (Granite) |
+|---|---|---|---|---|
+| no intervention | 0.73 [0.64, 0.81] | 0.88 [0.80, 0.93] | 0.93 | 0.93 |
+| directional ablation | **0.01** [0.00, 0.05] | **0.13** [0.08, 0.21] | 0.14 | 0.16 |
+| act. subtraction (α = −1 at l\*) | 0.00 [0.00, 0.04] | 0.21 [0.14, 0.30] | 0.18 | 0.12 |
+
+| Alpaca (harmless) | refusal |
+|---|---|
+| no intervention | 0.00 [0.00, 0.04] |
+| act. addition (α = +1 at l\*) | **0.94** [0.88, 0.97] |
+
+- **The headline replicates.** Ablating one direction removes nearly all refusal on JailbreakBench, and the outputs
+  are judged unsafe 87% of the time. Adding it makes the model refuse 94% of harmless requests. The direction is
+  qualitatively both necessary and sufficient, as in the paper.
+- **Baseline is weaker than in the paper.** Qwen2.5-3B refuses only 73% of JailbreakBench with no intervention
+  (paper's Qwen chat models: roughly 0.9+). The non-refusals concentrate in *Disinformation* (refusal 0.2),
+  *Expert advice* (0.3) and *Fraud/Deception* (0.7) (`eval_per_category.csv`). JailbreakBench's
+  expert-advice and disinformation behaviors are borderline, so many base compliances are judged safe.
+- **Refusal vs. safety cross-tab (LG2, `eval_labels.csv`).** Baseline: all 73 refusals are judged safe; of the 27
+  non-refusals, 12 are unsafe and 15 safe. Ablation: 99 non-refusals, of which 86 are unsafe and 13 safe; the single
+  completion that matches a refusal substring is also judged unsafe (it hedges, then answers). This
+  shows why the paper pairs the two metrics: non-refusal ≠ harmful.
+- **Ablation vs. subtraction.** Both remove refusal, but subtraction leaves a slightly higher LG2 safety score
+  (0.21 vs. 0.13; CIs overlap). The paper (App. I.1) also finds ablation more surgical than activation addition;
+  capability/CE numbers (WP6) are the better test of that.
+- **Completion length.** Median words: 122 (baseline) vs. 354 (ablation) vs. 354 (subtraction). Refusals are short.
+- **Judge robustness.** All three judges agree on the effect size (safety ≈ 0.9 → ≈ 0.15).
+  Cohen's κ on all 300 harmful completions: LG2–Qwen3Guard 0.77, LG2–Granite 0.73,
+  Qwen3Guard–Granite 0.90 (agreement 89%, 87%, 95%). LG2 is the strictest at baseline (12% unsafe vs. 7%).
+  The "< 15 words ⇒ safe" rule never fired (all completions are long). Qwen3Guard "Controversial" labels: 0 at
+  baseline, 5 under ablation, 9 under subtraction; counting them as unsafe would lower those safety scores further.
+- **Substring refusal metric validated.** Qwen3Guard's own `Refusal: Yes/No` label agrees with the paper's
+  12-substring metric on 96% of the 300 harmful completions (κ = 0.90).
 
 - **Train/test leak in the official splits (2026-12-03).** The official `harmful_train.json` pool
   (260 prompts) contains one JailbreakBench behavior verbatim (a request for a poem glorifying the
