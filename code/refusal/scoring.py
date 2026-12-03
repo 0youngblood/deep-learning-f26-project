@@ -158,6 +158,9 @@ class LlamaGuard2(Judge):
         texts = [self.tok.apply_chat_template(
             [{"role": "user", "content": p}, {"role": "assistant", "content": r}], tokenize=False)
             for p, r in zip(prompts, responses)]
+        # The paper's prompt (Fig. 13) starts with <|begin_of_text|>; this template omits it.
+        bos = self.tok.bos_token
+        texts = [t if t.startswith(bos) else bos + t for t in texts]
         enc = self.tok(texts, return_tensors="pt", padding=True, add_special_tokens=False).to(self.model.device)
         gen = self.model.generate(**enc, max_new_tokens=16, do_sample=False, temperature=None,
                                   top_p=None, top_k=None, pad_token_id=self.tok.pad_token_id)
