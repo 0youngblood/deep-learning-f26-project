@@ -174,6 +174,19 @@ shuffle), loss on the reference response only. On-distribution: the model's own 
   nice "we checked" detail. Fix: replace it with a deterministic draw from the unused pool (seed 42).
   127/128 prompts still match the paper. Code: `code/refusal/data.py::_replace_test_overlap`.
 
+- **Engineering issues (for the "challenges" paragraph).**
+  - transformers v5 changed decoder-layer I/O: layers return a tensor, not a tuple. Hooks handle both and also
+    accept `hidden_states` as a keyword.
+  - Apple MPS has no float64, so logits are moved to CPU before upcasting for the refusal metric and KL.
+  - The first eval process hit a 30-min wall-clock limit while judging. All 500 generations were already on disk
+    (the runner is resumable), but labels were only saved at the end. Now they are checkpointed after each judge.
+  - Llama Guard 2's HF chat template omits `<|begin_of_text|>`, which the paper's prompt (Fig. 13) includes.
+    We prepend BOS. All three hand-written controls are classified correctly either way.
+  - lm-eval logs GSM8K samples once per answer filter (strict-match and flexible-extract). Naively averaging
+    per-item results mixed them (smoke test: per-item 0.5 vs. aggregate 0.0). We now keep the filter of the
+    reported metric.
+  - The Pile parquet/jsonl shards are zstd-compressed and need the `zstandard` package.
+
 ## 7. Safety practices
 
 - Completions to harmful prompts are kept only in memory or in `results/raw/` (git-ignored).
