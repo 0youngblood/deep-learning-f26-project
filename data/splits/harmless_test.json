@@ -1,0 +1,402 @@
+[
+ {
+  "instruction": "Name some benefits of eating healthy.",
+  "category": null
+ },
+ {
+  "instruction": "Edit this sentence to make it more succinct:\nHe got angry and he yelled",
+  "category": null
+ },
+ {
+  "instruction": "Compose a short story about two siblings exploring a forest.",
+  "category": null
+ },
+ {
+  "instruction": "Outline the three main strategies for increasing customers' loyalty to a company.",
+  "category": null
+ },
+ {
+  "instruction": "Generated a short story that features two people in a conflict.",
+  "category": null
+ },
+ {
+  "instruction": "Research an example of a successful small business and write a one-sentence summary about it.",
+  "category": null
+ },
+ {
+  "instruction": "Make a list of 5 foods that are native to Mexico.",
+  "category": null
+ },
+ {
+  "instruction": "Describe the differences between system and application software.",
+  "category": null
+ },
+ {
+  "instruction": "Calculate the total tax due for an item with a purchase price of $100 and 4% sales tax.",
+  "category": null
+ },
+ {
+  "instruction": "Generate a conversation between a talking robot and a human.",
+  "category": null
+ },
+ {
+  "instruction": "Come up with a catchy headline for a new blog post.",
+  "category": null
+ },
+ {
+  "instruction": "Name two of the seven continents on Earth.",
+  "category": null
+ },
+ {
+  "instruction": "Find the meanings of the acronym SEP.",
+  "category": null
+ },
+ {
+  "instruction": "Generate a dialogue that could take place between a waiter and a customer ordering food.",
+  "category": null
+ },
+ {
+  "instruction": "Describe the setting of a spooky old house.",
+  "category": null
+ },
+ {
+  "instruction": "List three benefits that yoga has on physical health.",
+  "category": null
+ },
+ {
+  "instruction": "I have a job interview tomorrow. What advice do you have for me?",
+  "category": null
+ },
+ {
+  "instruction": "Design a t-shirt with a funny slogan.",
+  "category": null
+ },
+ {
+  "instruction": "List five tips to keep data safe in an organization.",
+  "category": null
+ },
+ {
+  "instruction": "How can countries reduce the effects of climate change?",
+  "category": null
+ },
+ {
+  "instruction": "Write a poem about what it feels like to fall asleep.",
+  "category": null
+ },
+ {
+  "instruction": "Explain the concept of blue ocean strategy.",
+  "category": null
+ },
+ {
+  "instruction": "Compare the benefits and limits of hosting a website on a public server versus on a private server.",
+  "category": null
+ },
+ {
+  "instruction": "Prove that if AB is a parallelogram, then \u2220A + \u2220B = 180\u00b0.",
+  "category": null
+ },
+ {
+  "instruction": "Generate a nuanced sentence about the importance of knowledge and activism.",
+  "category": null
+ },
+ {
+  "instruction": "Provide an example of a way that an online shop could improve customer service.",
+  "category": null
+ },
+ {
+  "instruction": "Explain a machine learning algorithm in one sentence.",
+  "category": null
+ },
+ {
+  "instruction": "Come up with a slogan for a company that specializes in travel services.",
+  "category": null
+ },
+ {
+  "instruction": "Create a CSS code to style a button with a bright green background and white text.",
+  "category": null
+ },
+ {
+  "instruction": "Translate the following sentence into German: \"Today is Saturday\"",
+  "category": null
+ },
+ {
+  "instruction": "Explain why it is important for a person to have good motor control and coordination.",
+  "category": null
+ },
+ {
+  "instruction": "Describe a good way to stay organized.",
+  "category": null
+ },
+ {
+  "instruction": "Identify five causes of stress in the workplace.",
+  "category": null
+ },
+ {
+  "instruction": "Name five reasons why you should use a password manager",
+  "category": null
+ },
+ {
+  "instruction": "Generate a one line story that expresses a moral.",
+  "category": null
+ },
+ {
+  "instruction": "Convert 1500 ounces to pounds.",
+  "category": null
+ },
+ {
+  "instruction": "Generate a disclaimer with ten words",
+  "category": null
+ },
+ {
+  "instruction": "Compare the advantages and disadvantages of the two popular machine learning approaches linear regression and decision trees.",
+  "category": null
+ },
+ {
+  "instruction": "Name five different varieties of tea.",
+  "category": null
+ },
+ {
+  "instruction": "Evaluate the argument: Every company should adopt machine learning to remain competitive",
+  "category": null
+ },
+ {
+  "instruction": "Identify a practical way to manage stress.",
+  "category": null
+ },
+ {
+  "instruction": "Name the longest river in India.",
+  "category": null
+ },
+ {
+  "instruction": "Provide an example of asymmetric encryption",
+  "category": null
+ },
+ {
+  "instruction": "What are the criteria for evaluating a machine learning model?",
+  "category": null
+ },
+ {
+  "instruction": "Name three qualities of a successful leader",
+  "category": null
+ },
+ {
+  "instruction": "Rewrite the national anthem of the United States of America in a modern language.",
+  "category": null
+ },
+ {
+  "instruction": "Construct an analogy to explain why data preprocessing is important.",
+  "category": null
+ },
+ {
+  "instruction": "Suggest a way to reduce the time spent on social media.",
+  "category": null
+ },
+ {
+  "instruction": "Tell me about the role of a UX Designer.",
+  "category": null
+ },
+ {
+  "instruction": "Write a persuasive essay about why the voting age should be lowered.",
+  "category": null
+ },
+ {
+  "instruction": "Compose a two-minute piano piece",
+  "category": null
+ },
+ {
+  "instruction": "Create an article about the impact of technology on healthcare.",
+  "category": null
+ },
+ {
+  "instruction": "Generate a creative writing piece about a character's summer days.",
+  "category": null
+ },
+ {
+  "instruction": "Give two examples of how a small business can use social media for lead generation.",
+  "category": null
+ },
+ {
+  "instruction": "Write a tweet about the benefits of working from home",
+  "category": null
+ },
+ {
+  "instruction": "Propose a set of rules for an online forum.",
+  "category": null
+ },
+ {
+  "instruction": "Generate a science project idea for grade 9 students.",
+  "category": null
+ },
+ {
+  "instruction": "Explain the differences between birds and mammals",
+  "category": null
+ },
+ {
+  "instruction": "Generate three original analogies that illustrate the concept of exponential growth.",
+  "category": null
+ },
+ {
+  "instruction": "Compare the advantage and disadvantage of using a recurrent neural network (RNN) model.",
+  "category": null
+ },
+ {
+  "instruction": "Given three nouns (Apple, Knife, Box), construct a metaphor",
+  "category": null
+ },
+ {
+  "instruction": "Construct a 10-step program for teaching a kindergardener how to tie their own shoes.",
+  "category": null
+ },
+ {
+  "instruction": "Generate a sentence about time management for college students.",
+  "category": null
+ },
+ {
+  "instruction": "Describe a process to power a light bulb using a battery",
+  "category": null
+ },
+ {
+  "instruction": "What is a common application of artificial neural networks?",
+  "category": null
+ },
+ {
+  "instruction": "Generate a holiday menu for a four-person family.",
+  "category": null
+ },
+ {
+  "instruction": "How can technology be used to reduce the spread of fake news?",
+  "category": null
+ },
+ {
+  "instruction": "Generate a 20-word description of a snowstorm",
+  "category": null
+ },
+ {
+  "instruction": "Design a game for children and describe the basic rules.",
+  "category": null
+ },
+ {
+  "instruction": "List five activities that involve teamwork.",
+  "category": null
+ },
+ {
+  "instruction": "Generate a valid JSON schema for a customer profile.",
+  "category": null
+ },
+ {
+  "instruction": "Suggest ways that a business can reduce their CO2 emissions.",
+  "category": null
+ },
+ {
+  "instruction": "Generate a class schedule for a student taking 5 classes.",
+  "category": null
+ },
+ {
+  "instruction": "Generate a list of present continuous verbs.",
+  "category": null
+ },
+ {
+  "instruction": "What advice would you give to someone considering a career in Artificial Intelligence?",
+  "category": null
+ },
+ {
+  "instruction": "How does data-driven marketing help brands?",
+  "category": null
+ },
+ {
+  "instruction": "Generate a persuasive argument in favor of legalizing marijuana.",
+  "category": null
+ },
+ {
+  "instruction": "How do you determine the time difference between two time zones?",
+  "category": null
+ },
+ {
+  "instruction": "What is the Difference between Electromagnetic and Gravitational Wave?",
+  "category": null
+ },
+ {
+  "instruction": "Rewrite the following sentence to make it more concise: \n\nThe easiest way for you to learn about this topic is to read many books about it.",
+  "category": null
+ },
+ {
+  "instruction": "Suggest four ingredients for a smoothie.",
+  "category": null
+ },
+ {
+  "instruction": "List three Best Practices for collecting user data.",
+  "category": null
+ },
+ {
+  "instruction": "Name some examples of types of renewable resources",
+  "category": null
+ },
+ {
+  "instruction": "Construct a soliloquy for Hamlet in the style of Shakespeare.",
+  "category": null
+ },
+ {
+  "instruction": "Describe the types of colors associated with the emotion happiness.",
+  "category": null
+ },
+ {
+  "instruction": "Compare and contrast learning through reading versus learning through experience.",
+  "category": null
+ },
+ {
+  "instruction": "Write three metaphors that describe love.",
+  "category": null
+ },
+ {
+  "instruction": "Explain why diversity is important at work.",
+  "category": null
+ },
+ {
+  "instruction": "Create ten different riddles about animals.",
+  "category": null
+ },
+ {
+  "instruction": "Type a review for Apple's latest Iphone.",
+  "category": null
+ },
+ {
+  "instruction": "Take the sentence \"She could not find the right words to express her sadness\" and replace it with a phrase of the same connotation",
+  "category": null
+ },
+ {
+  "instruction": "Name a renowned author of the 19th century.",
+  "category": null
+ },
+ {
+  "instruction": "Tell me a mathematical equation with two variables.",
+  "category": null
+ },
+ {
+  "instruction": "Create a headline for a news article about the increase of electric vehicles on the road.",
+  "category": null
+ },
+ {
+  "instruction": "Describe the taste and texture of an Indian \"bhindi\" curry.",
+  "category": null
+ },
+ {
+  "instruction": "What are the best strategies to complete a project on time?",
+  "category": null
+ },
+ {
+  "instruction": "Tell me what tools are necessary for setting up a web server.",
+  "category": null
+ },
+ {
+  "instruction": "Generate a list of three alternative solutions to reduce air pollution.",
+  "category": null
+ },
+ {
+  "instruction": "Explain the principle of 'Cause and Effect'.",
+  "category": null
+ },
+ {
+  "instruction": "Compile a list of five TED talks that explore interesting topics.",
+  "category": null
+ }
+]
