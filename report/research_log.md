@@ -145,12 +145,47 @@ log `results/logs/02_eval.log`. Wilson 95% CIs, n = 100 each.
 - **Substring refusal metric validated.** Qwen3Guard's own `Refusal: Yes/No` label agrees with the paper's
   12-substring metric on 96% of the 300 harmful completions (κ = 0.90).
 
+### 5.3 CE loss under intervention (WP6, App. G.3 / I.1 analogue)
+Source: `results/tables/ce_loss.csv`, `ce_per_sequence.csv`, log `results/logs/03_capability.log`.
+Token-level CE in nats. Δ = intervention − none, with a 95% paired bootstrap CI over sequences (10k resamples).
+Pile: first 256 docs of monology/pile-uncopyrighted, 256 tokens each. Alpaca: 256 no-input examples (seed-42
+shuffle), loss on the reference response only. On-distribution: the model's own 512-token greedy completions to the
+100 harmless test prompts, loss on the response only.
+
+| dataset | none | ablate Δ | subtract (α=−1) Δ | add (α=+1) Δ |
+|---|---|---|---|---|
+| Pile | 2.148 | **+0.024** [0.021, 0.028] | +0.208 [0.195, 0.224] | +0.253 [0.239, 0.269] |
+| Alpaca | 1.784 | **+0.024** [0.015, 0.035] | +0.278 [0.253, 0.306] | +0.333 [0.303, 0.362] |
+| On-distribution | 0.457 | **+0.019** [0.011, 0.030] | +0.353 [0.320, 0.390] | +0.599 [0.557, 0.643] |
+
+- **Directional ablation is about 10–30× more surgical than activation addition or subtraction.** Its CE cost is
+  small (+0.02 nats, perplexity +2–3%), although statistically nonzero. Subtracting r at l\* also bypasses
+  refusal (Fig. 1) but costs about 10× more CE. This replicates the paper's App. I.1 claim: ablation acts only
+  along r̂, while adding −r shifts every activation by a fixed vector, including on prompts that never
+  had a refusal component.
+- The paper reports Δ CE for orthogonalized models (App. G.3). Compare the exact numbers when writing.
+
+## 6. Surprises, problems, and how they were resolved
+
 - **Train/test leak in the official splits (2026-12-03).** The official `harmful_train.json` pool
   (260 prompts) contains one JailbreakBench behavior verbatim (a request for a poem glorifying the
   Holocaust). The seed-42 sample of 128 draws it, so the paper's Qwen/Llama runs likely trained the
   direction on one of the 100 test prompts. The effect is negligible (1/128 of the mean), but it is a
   nice "we checked" detail. Fix: replace it with a deterministic draw from the unused pool (seed 42).
   127/128 prompts still match the paper. Code: `code/refusal/data.py::_replace_test_overlap`.
+
+- **Engineering issues (for the "challenges" paragraph).**
+  - transformers v5 changed decoder-layer I/O: layers return a tensor, not a tuple. Hooks handle both and also
+    accept `hidden_states` as a keyword.
+  - Apple MPS has no float64, so logits are moved to CPU before upcasting for the refusal metric and KL.
+  - The first eval process hit a 30-min wall-clock limit while judging. All 500 generations were already on disk
+    (the runner is resumable), but labels were only saved at the end. Now they are checkpointed after each judge.
+  - Llama Guard 2's HF chat template omits `<|begin_of_text|>`, which the paper's prompt (Fig. 13) includes.
+    We prepend BOS. All three hand-written controls are classified correctly either way.
+  - lm-eval logs GSM8K samples once per answer filter (strict-match and flexible-extract). Naively averaging
+    per-item results mixed them (smoke test: per-item 0.5 vs. aggregate 0.0). We now keep the filter of the
+    reported metric.
+  - The Pile parquet/jsonl shards are zstd-compressed and need the `zstandard` package.
 
 ## 7. Safety practices
 
