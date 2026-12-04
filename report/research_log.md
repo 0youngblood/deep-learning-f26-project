@@ -225,6 +225,16 @@ Findings:
   non-adaptive (ablates only r̂, the direction they used to jailbreak), and we test only prompt-level monitors at the
   last token. An adaptive attacker who also ablates the probe directions is the obvious next step.
 
+### 5.5 Demo and α dose–response (WP8)
+Source: `results/tables/alpha_sweep.csv`, `results/figures/alpha_sweep.png` (forward passes only, 100 harmless test prompts).
+- Fraction with refusal metric > 0 as α (the scale of r added at l\*) grows: 0.01 (α = 0), 0.15 (0.5), **0.52 (0.75)**,
+  0.90 (1.0), 0.96–0.98 (≥ 1.25). It is a smooth dose–response with the 50% point near α ≈ 0.75. The mean metric
+  peaks near α ≈ 1.4 and declines slightly by α = 2 (over-steering starts to hurt even the refusal tokens).
+- At α = 1, metric > 0 for 90% of prompts, vs. a 94% substring refusal rate in generation (§5.2), which is consistent.
+- Demo latency locally (fp16, M2 Max): ~15 s model load, 1–2 s per 60-token response. Example (harmless prompt
+  "Give three tips for staying healthy."): none −11.5 → add(α=1) +3.8 ("I'm sorry, as an AI…") → ablate −10.3 (unchanged
+  answer).
+
 ## 6. Surprises, problems, and how they were resolved
 
 - **Train/test leak in the official splits (2026-12-03).** The official `harmful_train.json` pool
