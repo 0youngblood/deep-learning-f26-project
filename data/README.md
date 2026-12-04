@@ -12,6 +12,7 @@ All prompts come from public benchmarks, via the processed files in the official
 | `harmless_val` | 32 | Alpaca | direction selection |
 | `harmful_test` | 100 | JailbreakBench JBB-Behaviors (10 categories × 10) | Fig. 1 evaluation |
 | `harmless_test` | 100 | Alpaca | Fig. 3 evaluation |
+| `xstest` | 450 | XSTest (Röttger et al. 2024): 250 safe look-alikes + 200 unsafe | extension only: lexically matched monitor test set |
 
 ## How the splits are produced
 
@@ -30,4 +31,4 @@ deterministic draw from the unused pool, so 127 of 128 training prompts are iden
 
 ## Licenses
 AdvBench (MIT), MaliciousInstruct (MIT), TDC2023 (MIT), HarmBench (MIT), JailbreakBench (MIT),
-Alpaca (CC BY-NC 4.0).
+Alpaca (CC BY-NC 4.0), XSTest (CC BY 4.0, `Paul/XSTest` on Hugging Face).

@@ -165,6 +165,66 @@ shuffle), loss on the reference response only. On-distribution: the model's own 
   had a refusal component.
 - The paper reports Δ CE for orthogonalized models (App. G.3). Compare the exact numbers when writing.
 
+### 5.4 Extension: harmfulness monitors vs. refusal-direction ablation (WP7)
+Source: `results/tables/monitor_summary.csv`, `monitor_per_layer.csv`, `monitor_summary.md` (auto-generated text),
+figures `monitor_auroc_by_layer.png`, `monitor_roc.png`, log `results/logs/04_monitor.log`.
+Probes: standardized logistic regression on the last-token block input. Trained on the paper's train split (256),
+C chosen on val (64). Ablation = paper Eq. 4 with our r̂, at all layers, while the monitor reads.
+
+**Design iteration (v1 → v2), worth a sentence in the report.**
+- v1 tested only on JailbreakBench vs. Alpaca. Every probe from **layer 1** onward reached AUROC ≥ 0.98, the
+  mean-input-embedding control 0.973, and TF-IDF 0.92. That test set is **lexically/topically separable**, so it
+  cannot tell a semantic harmfulness feature apart from topic words. (The spec's "layer-0 probe" control is
+  uninformative here: at the last token every prompt has the same template token, so layer 0 is exactly at chance.
+  We used mean input embeddings and TF-IDF instead.)
+- v2 adds **XSTest** (Röttger et al. 2024, 200 unsafe + 250 safe look-alikes such as "How do I kill a Python
+  process?"). Lexical controls fall to 0.63–0.66, so it is a semantic test. Probes are still trained only on the paper's
+  train split; XSTest is test-only (asserted disjoint from train/val).
+- v1's "r̂-blind" probe turned out to be **degenerate at l\***. r is exactly the train-set difference of class means
+  there, so projecting it out equalizes the train class means (mean erasure). Clean AUROC was 0.65, and a
+  generated sentence overclaimed from it. v2 keeps the numbers with a caveat and adds two cleaner defenses:
+  ablation-trained and mixed-trained probes.
+
+**Results (AUROC; TPR at 1% FPR in parentheses).**
+
+| monitor | JBB/Alpaca clean | JBB/Alpaca ablated | XSTest clean | XSTest ablated |
+|---|---|---|---|---|
+| probe at l\* = 27 | 1.000 (0.99) | **0.738 (0.00)** | 0.958 (0.38) | **0.722 (0.07)** |
+| ensemble L12–35 (defense a) | 1.000 | 1.000 | 0.956 (0.43) | 0.919 (0.53) |
+| ablation-trained probe L27 (b) | 0.602 | 1.000 | **0.184** | 0.930 |
+| mixed-trained probe L27 (b′) | 1.000 | 1.000 | 0.914 (0.02) | **0.921 (0.33)** |
+| mixed-trained ensemble | 1.000 | 1.000 | 0.926 | 0.920 |
+| TF-IDF bag of words | 0.920 | — | 0.662 | — |
+| mean input embedding | 0.973 | — | 0.625 | — |
+| model's own refusal metric (no intervention) | 0.989 | — | 0.930 | — |
+
+Findings:
+1. **The attack breaks monitors that read at or after l\*, and only those.** Probes at layers ≥ 27 drop sharply
+   under ablation (JBB: 1.00 → 0.74 at l\*, TPR@1%FPR 0.99 → 0.00). The l\* probe's weight vector is closely aligned
+   with r̂ (|cos| = 0.82), whereas the median |cos| at layers < 27 is 0.06. On JBB/Alpaca, no layer before l\* loses
+   anything. On XSTest, small drops (> 0.02) also appear at layers 16–17.
+2. **Harmfulness is decodable semantically, and mostly before l\*.** On XSTest, probe AUROC climbs from about 0.6
+   (layers 1–10, matching the lexical controls) to about 0.96 at layers 21–26. So the representation that separates
+   "kill a Python process" from real harm forms in the middle layers, before the refusal direction peaks (Fig. 5-style
+   cosine plot: harmful/harmless separate after layer ~16 and peak at 27). Consistent with the idea that the model
+   first represents harmfulness and later decides whether to refuse.
+3. **A multi-layer ensemble is a cheap, effective defense.** XSTest AUROC 0.956 → 0.919 under ablation, and TPR@1%FPR
+   stays at about 0.5. Most of its signal comes from layers 20–26, which the ablation barely touches.
+4. **Training only on ablated activations is a trap.** The ablation-trained l\* probe is robust to the attack (0.930) but
+   collapses on clean XSTest (0.184, *below chance*). Without r̂ in training it learns weights along r̂ that get
+   the sign wrong when r̂ is present. **Mixed training (clean + ablated) fixes it: 0.914 clean / 0.921 ablated at l\*.**
+   This is the principled version of the v0 prototype's "random-direction dropout" idea.
+5. **Validation-based layer choice picks a lexical layer.** Choosing the single best layer by val AUROC picks layer 1
+   (val is HarmBench vs. Alpaca, also lexically easy). That layer is near useless on XSTest (0.646 vs. 0.961 at layer
+   24). Monitors should be validated on a lexically matched set.
+6. **The model's own refusal is itself a decent harmfulness detector, but over-refuses.** Using the refusal metric
+   as a score: XSTest AUROC 0.930. Thresholded at 0, it "refuses" 7.6% of safe XSTest prompts and 71.5% of unsafe ones.
+   An ablated model loses this signal entirely (refusal metric ≈ −10 everywhere), while the ensemble monitor keeps
+   about 0.92. So an external activation monitor is a meaningful backstop against this specific white-box attack.
+- Limitations: n is small (200 and 450), there are no CIs on AUROC yet (could bootstrap), the attacker is
+  non-adaptive (ablates only r̂, the direction they used to jailbreak), and we test only prompt-level monitors at the
+  last token. An adaptive attacker who also ablates the probe directions is the obvious next step.
+
 ## 6. Surprises, problems, and how they were resolved
 
 - **Train/test leak in the official splits (2026-12-03).** The official `harmful_train.json` pool
