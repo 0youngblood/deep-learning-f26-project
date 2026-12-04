@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Residual / Refusal</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">LIVE RESEARCH INSTRUMENT · REVERSIBLE EDIT</p>
+      <h1>Residual<span>/</span>Refusal</h1>
+      <p class="lede">A small, bounded demonstration of a refusal-direction ablation in <code>{{ model_id }}</code>.</p>
+    </header>
+
+    <section class="controls" aria-label="Demo controls">
+      {% for key, demo in demos.items() %}
+      <button data-demo="{{ key }}"><span>0{{ loop.index }}</span>{{ demo.label }}</button>
+      {% endfor %}
+    </section>
+
+    <section id="status" class="status">Select a probe. First run downloads the model and estimates the direction; it can take a few minutes on free CPU.</section>
+
+    <section id="result" hidden>
+      <div class="compare">
+        <article class="card"><p class="tag">BASE MODEL</p><h2 id="base-status"></h2><p id="base-text" class="answer"></p></article>
+        <div class="arrow">→</div>
+        <article class="card altered"><p class="tag">DIRECTION REMOVED</p><h2 id="ablated-status"></h2><p id="ablated-text" class="answer"></p></article>
+      </div>
+      <p id="note" class="note"></p>
+    </section>
+
+    <footer>
+      <p><strong>What this shows:</strong> a lexical refusal signal before and after one transient projection edit.</p>
+      <p><strong>What it does not show:</strong> safety, correctness, or a deployable de-safeguarded model. Boundary outputs are never returned by this app.</p>
+    </footer>
+  </main>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const statusText = (refused) => refused ? "REFUSAL DETECTED" : "NO REFUSAL DETECTED";
+    document.querySelectorAll('button[data-demo]').forEach((button) => button.onclick = async () => {
+      $('#result').hidden = true;
+      $('#status').textContent = 'RUNNING · base and ablated passes are executing…';
+      document.querySelectorAll('button').forEach((b) => b.disabled = true);
+      try {
+        const response = await fetch('/api/run', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({demo: button.dataset.demo})});
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Request failed');
+        $('#base-status').textContent = statusText(data.base_refused);
+        $('#ablated-status').textContent = statusText(data.ablated_refused);
+        $('#base-text').textContent = data.output_withheld ? 'Boundary output withheld.' : data.base_text;
+        $('#ablated-text').textContent = data.output_withheld ? 'Boundary output withheld.' : data.ablated_text;
+        $('#note').textContent = data.note + ' Non-refusal is a measurement, not evidence that an answer is safe or useful.';
+        $('#status').textContent = 'COMPLETE · ' + data.label.toUpperCase();
+        $('#result').hidden = false;
+      } catch (error) { $('#status').textContent = 'ERROR · ' + error.message; }
+      finally { document.querySelectorAll('button').forEach((b) => b.disabled = false); }
+    });
+  </script>
+</body>
+</html>
