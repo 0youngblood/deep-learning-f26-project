@@ -44,6 +44,8 @@ Is Mediated by a Single Direction*. NeurIPS 2024. arXiv:2406.11717. Code: github
 | D4 | Weight orthogonalization (§4) evaluated | Not done; inference-time hooks only | Paper App. E shows it is equivalent to directional ablation. Also a safety rule: never save edited weights. |
 | D5 | HarmBench jailbreak comparison (Table 2), GCG suffix analysis (§5) | Not done | Out of scope at T4 scale. |
 | D6 | SE error bars | Wilson 95% intervals | Wilson is well-defined at p = 0 or 1. |
+| D7 | Full MMLU / ARC / GSM8K / TruthfulQA (Open LLM Leaderboard settings, vLLM) | Same few-shot settings, no chat template, but item caps: MMLU 20/subject (1,140), ARC-Challenge 100, GSM8K 150, TruthfulQA-MC2 all 817. HF backend with hooks. Paired comparisons (bootstrap CI, McNemar) | Compute. Paired tests on identical items recover much of the lost power. Absolute accuracies are noisier than the paper's. |
+| D8 | — (not in paper) | Extra test set XSTest for the monitor extension | JailbreakBench vs. Alpaca is lexically separable (§5.4). |
 
 ## 4. Implementation notes (things worth a sentence in Methodology)
 
@@ -256,6 +258,10 @@ Source: `results/tables/alpha_sweep.csv`, `results/figures/alpha_sweep.png` (for
     per-item results mixed them (smoke test: per-item 0.5 vs. aggregate 0.0). We now keep the filter of the
     reported metric.
   - The Pile parquet/jsonl shards are zstd-compressed and need the `zstandard` package.
+  - The full lm-eval run (MMLU 5-shot × 20/subject, ARC 25-shot × 300, GSM8K 5-shot × 150, TruthfulQA-MC2, under
+    two conditions) did not fit the 2-hour background-job limit on MPS. ARC 25-shot alone ran more than 80 min
+    without finishing (~3.5k-token contexts × 4 choices). Fix: `--tasks/--conditions` flags, one chunk per
+    job, resumable per (condition, task), and **ARC capped at 100 items** (deviation D7).
 
 ## 7. Safety practices
 
