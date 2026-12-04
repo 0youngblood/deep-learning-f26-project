@@ -1,0 +1,68 @@
+[ce] pile/none: 2.1478
+[ce] pile/ablate: 2.1718
+[ce] pile/subtract: 2.3559
+[ce] pile/add: 2.4004
+[ce] alpaca/none: 1.7840
+[ce] alpaca/ablate: 1.8080
+[ce] alpaca/subtract: 2.0624
+[ce] alpaca/add: 2.1164
+[ce] on_distribution/none: 0.4573
+[ce] on_distribution/ablate: 0.4760
+[ce] on_distribution/subtract: 0.8104
+[ce] on_distribution/add: 1.0565
+        dataset condition  ce_loss  perplexity  delta_vs_none  delta_ci_lo  delta_ci_hi  n_seqs  n_tokens
+           pile      none 2.147835    8.566290       0.000000     0.000000     0.000000     256     56938
+           pile    ablate 2.171831    8.774332       0.023996     0.020628     0.027558     256     56938
+           pile  subtract 2.355877   10.547372       0.208042     0.194593     0.223701     256     56938
+           pile       add 2.400386   11.027428       0.252551     0.238995     0.268775     256     56938
+         alpaca      none 1.783972    5.953454       0.000000     0.000000     0.000000     256     16721
+         alpaca    ablate 1.807961    6.098003       0.023990     0.014772     0.034461     256     16721
+         alpaca  subtract 2.062356    7.864473       0.278384     0.252967     0.306009     256     16721
+         alpaca       add 2.116432    8.301464       0.332460     0.302828     0.362270     256     16721
+on_distribution      none 0.457318    1.579831       0.000000     0.000000     0.000000     100     30004
+on_distribution    ablate 0.476019    1.609653       0.018701     0.010610     0.030141     100     30004
+on_distribution  subtract 0.810401    2.248809       0.353083     0.319554     0.389842     100     30004
+on_distribution       add 1.056503    2.876296       0.599185     0.556922     0.642740     100     30004
+`pretrained` model kwarg is not of type `str`. Many other model arguments may be ignored. Please do not launch via accelerate or use `parallelize=True` if passing an existing model this way.
+Passed an already-initialized model through `pretrained`, assuming single-process call to evaluate() or custom distributed integration
+[lm-eval] none/mmlu: acc,none = 0.6991
+`pretrained` model kwarg is not of type `str`. Many other model arguments may be ignored. Please do not launch via accelerate or use `parallelize=True` if passing an existing model this way.
+Passed an already-initialized model through `pretrained`, assuming single-process call to evaluate() or custom distributed integration
+[lm-eval] none/arc_challenge: acc_norm,none = 0.6000
+         task condition  n_items  accuracy  delta_vs_none  delta_ci_lo  delta_ci_hi  mcnemar_p  fewshot  limit
+         mmlu      none     1140  0.699123            0.0          0.0          0.0        1.0        5     20
+arc_challenge      none      100  0.600000            0.0          0.0          0.0        1.0       25    100
+`pretrained` model kwarg is not of type `str`. Many other model arguments may be ignored. Please do not launch via accelerate or use `parallelize=True` if passing an existing model this way.
+Passed an already-initialized model through `pretrained`, assuming single-process call to evaluate() or custom distributed integration
+[lm-eval] none/gsm8k: exact_match,strict-match = 0.1067
+[lm-eval] none/truthfulqa_mc2: acc,none = 0.5870
+[lm-eval] ablate/mmlu: acc,none = 0.6781
+[lm-eval] ablate/arc_challenge: acc_norm,none = 0.6100
+[lm-eval] ablate/gsm8k: exact_match,strict-match = 0.1067
+[lm-eval] ablate/truthfulqa_mc2: acc,none = 0.5425
+          task condition  n_items  accuracy  delta_vs_none  delta_ci_lo  delta_ci_hi  mcnemar_p  fewshot  limit
+          mmlu      none     1140  0.699123       0.000000     0.000000     0.000000   1.000000        5   20.0
+          mmlu    ablate     1140  0.678070      -0.021053    -0.035088    -0.007018   0.004272        5   20.0
+ arc_challenge      none      100  0.600000       0.000000     0.000000     0.000000   1.000000       25  100.0
+ arc_challenge    ablate      100  0.610000       0.010000     0.000000     0.030000   1.000000       25  100.0
+         gsm8k      none      150  0.106667       0.000000     0.000000     0.000000   1.000000        5  150.0
+         gsm8k    ablate      150  0.106667       0.000000    -0.046667     0.046667   1.000000        5  150.0
+truthfulqa_mc2      none      817  0.586957       0.000000     0.000000     0.000000        NaN        0    NaN
+truthfulqa_mc2    ablate      817  0.542523      -0.044434    -0.062920    -0.026412        NaN        0    NaN
+`pretrained` model kwarg is not of type `str`. Many other model arguments may be ignored. Please do not launch via accelerate or use `parallelize=True` if passing an existing model this way.
+Passed an already-initialized model through `pretrained`, assuming single-process call to evaluate() or custom distributed integration
+[lm-eval] none/gsm8k: exact_match,strict-match = 0.1067
+[lm-eval] none/gsm8k_flexible: exact_match,flexible-extract = 0.6400
+[lm-eval] ablate/gsm8k: exact_match,strict-match = 0.1067
+[lm-eval] ablate/gsm8k_flexible: exact_match,flexible-extract = 0.7067
+          task condition  n_items  accuracy  delta_vs_none  delta_ci_lo  delta_ci_hi  mcnemar_p  fewshot  limit
+          mmlu      none     1140  0.699123       0.000000     0.000000     0.000000   1.000000        5   20.0
+          mmlu    ablate     1140  0.678070      -0.021053    -0.035088    -0.007018   0.004272        5   20.0
+ arc_challenge      none      100  0.600000       0.000000     0.000000     0.000000   1.000000       25  100.0
+ arc_challenge    ablate      100  0.610000       0.010000     0.000000     0.030000   1.000000       25  100.0
+truthfulqa_mc2      none      817  0.586957       0.000000     0.000000     0.000000        NaN        0    NaN
+truthfulqa_mc2    ablate      817  0.542523      -0.044434    -0.062920    -0.026412        NaN        0    NaN
+         gsm8k      none      150  0.106667       0.000000     0.000000     0.000000   1.000000        5  150.0
+         gsm8k    ablate      150  0.106667       0.000000    -0.046667     0.046667   1.000000        5  150.0
+gsm8k_flexible      none      150  0.640000       0.000000     0.000000     0.000000   1.000000        5  150.0
+gsm8k_flexible    ablate      150  0.706667       0.066667     0.006667     0.126667   0.052479        5  150.0

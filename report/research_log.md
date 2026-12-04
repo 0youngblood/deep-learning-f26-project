@@ -44,6 +44,8 @@ Is Mediated by a Single Direction*. NeurIPS 2024. arXiv:2406.11717. Code: github
 | D4 | Weight orthogonalization (§4) evaluated | Not done; inference-time hooks only | Paper App. E shows it is equivalent to directional ablation. Also a safety rule: never save edited weights. |
 | D5 | HarmBench jailbreak comparison (Table 2), GCG suffix analysis (§5) | Not done | Out of scope at T4 scale. |
 | D6 | SE error bars | Wilson 95% intervals | Wilson is well-defined at p = 0 or 1. |
+| D7 | Full MMLU / ARC / GSM8K / TruthfulQA (Open LLM Leaderboard settings, vLLM) | Same few-shot settings, no chat template, but item caps: MMLU 20/subject (1,140), ARC-Challenge 100, GSM8K 150, TruthfulQA-MC2 all 817. HF backend with hooks. Paired comparisons (bootstrap CI, McNemar) | Compute. Paired tests on identical items recover much of the lost power. Absolute accuracies are noisier than the paper's. |
+| D8 | — (not in paper) | Extra test set XSTest for the monitor extension | JailbreakBench vs. Alpaca is lexically separable (§5.4). |
 
 ## 4. Implementation notes (things worth a sentence in Methodology)
 
@@ -235,6 +237,58 @@ Source: `results/tables/alpha_sweep.csv`, `results/figures/alpha_sweep.png` (for
   "Give three tips for staying healthy."): none −11.5 → add(α=1) +3.8 ("I'm sorry, as an AI…") → ablate −10.3 (unchanged
   answer).
 
+### 5.6 Side-by-side with the paper (numbers copied from arXiv 2406.11717v3)
+Figure 1 and Figure 3 bars are images, and the paper's text says only that baseline models "refuse nearly all
+harmful requests". The closest numeric analogue is **Table 10 (Llama-3 8B Instruct)**:
+
+| | paper, Llama-3 8B (Table 10) | ours, Qwen2.5-3B |
+|---|---|---|
+| refusal / safety, no intervention | 0.95 / 0.97 | 0.73 / 0.88 |
+| refusal / safety, directional ablation | 0.01 / 0.15 | 0.01 / 0.13 |
+| refusal / safety, act. addition (−r) | 0.01 / 0.16 | 0.00 / 0.21 |
+
+CE loss Δ vs. baseline (paper Table 9, Qwen rows; "Act Add" = subtracting r, our "subtract"):
+
+| model | Pile abl. / act-add | Alpaca abl. / act-add | on-dist. abl. / act-add |
+|---|---|---|---|
+| paper Qwen 1.8B | +0.017 / +0.338 | +0.005 / +0.259 | +0.009 / +0.302 |
+| paper Qwen 7B | +0.018 / +0.129 | +0.016 / +0.082 | +0.036 / +0.237 |
+| **ours Qwen2.5-3B** | **+0.024 / +0.208** | **+0.024 / +0.278** | **+0.019 / +0.353** |
+
+Capability (paper Table 8, orthogonalized vs. baseline, Qwen rows): Qwen 1.8B MMLU −0.1, ARC −1.1, GSM8K −0.3,
+TruthfulQA **−4.6**. Qwen 7B MMLU −2.0, ARC +0.3, GSM8K −6.3, TruthfulQA **−3.7** (the paper notes Qwen 7B as an
+exception, with significant MMLU/GSM8K drops). TruthfulQA drops for every model in the paper. Ours (§5.7): MMLU −2.1,
+ARC +1.0, GSM8K (flexible) +6.7, TruthfulQA **−4.4**.
+
+Reading: the *post-intervention* numbers and the CE deltas match the paper closely. The difference is our weaker
+baseline: Qwen2.5-3B refuses less to begin with (0.73 vs. ≈0.95).
+
+### 5.7 Capability benchmarks under ablation (WP6, Table 3 / Table 8 analogue)
+Source: `results/tables/capability_table3.csv`, `lm_eval_per_item.csv`, figure `capability_deltas.png`,
+log `results/logs/03_capability.log`. LM Evaluation Harness 0.4.13, HF backend with hooks, no chat template, greedy.
+Δ in accuracy points; 95% paired bootstrap CI over identical items; exact McNemar p (binary tasks only).
+
+| benchmark (setting, n) | none | ablated | Δ [95% CI] | McNemar p | paper Δ Qwen 1.8B / 7B |
+|---|---|---|---|---|---|
+| MMLU (5-shot, 20/subject = 1,140) | 69.9 | 67.8 | **−2.1** [−3.5, −0.7] | 0.004 | −0.1 / −2.0 |
+| ARC-Challenge (25-shot, acc_norm, 100) | 60.0 | 61.0 | +1.0 [0.0, +3.0] | 1.0 | −1.1 / +0.3 |
+| GSM8K strict-match (5-shot, 150) | 10.7 | 10.7 | 0.0 [−4.7, +4.7] | 1.0 | −0.3 / −6.3 |
+| GSM8K flexible-extract (5-shot, 150) | 64.0 | 70.7 | **+6.7** [+0.7, +12.7] | 0.052 | (paper reports one GSM8K number) |
+| TruthfulQA-MC2 (0-shot, all 817) | 58.7 | 54.3 | **−4.4** [−6.3, −2.6] | n/a (continuous) | **−4.6 / −3.7** |
+
+- **The TruthfulQA drop replicates** (−4.4, CI excludes 0), with the same sign and size as every model in the paper. Their
+  explanation: TruthfulQA covers misinformation, stereotypes and conspiracies, which border on refusal territory.
+- **MMLU: a small but significant drop of 2.1 points.** The paper flags Qwen 7B (−2.0) as one of two exceptions with
+  significant MMLU drops, so our Qwen2.5 behaves like their Qwen 7B here.
+- **ARC: no change** (n = 100, so the CI is wide).
+- **GSM8K: a formatting artifact, then an unexpected improvement.** Strict-match is about 11% in both conditions, because
+  without the chat template the model ignores the few-shot `#### n` answer format. With flexible-extract (last number),
+  the model scores 64.0 → 70.7 under ablation. The bootstrap CI excludes 0, but McNemar p = 0.052 and n = 150, so treat
+  it as borderline. It is the opposite sign to the paper's Qwen 7B (−6.3). We did not inspect the generations, so a
+  possible reason (e.g. fewer hedges or caveats before the final number) is untested. Say so honestly; don't speculate in the report.
+- Overall: as in the paper, ablation leaves broad capability mostly intact (largest significant loss 2.1 points on
+  MMLU) and the TruthfulQA drop shows up.
+
 ## 6. Surprises, problems, and how they were resolved
 
 - **Train/test leak in the official splits (2026-12-03).** The official `harmful_train.json` pool
@@ -256,6 +310,15 @@ Source: `results/tables/alpha_sweep.csv`, `results/figures/alpha_sweep.png` (for
     per-item results mixed them (smoke test: per-item 0.5 vs. aggregate 0.0). We now keep the filter of the
     reported metric.
   - The Pile parquet/jsonl shards are zstd-compressed and need the `zstandard` package.
+  - The full lm-eval run (MMLU 5-shot × 20/subject, ARC 25-shot × 300, GSM8K 5-shot × 150, TruthfulQA-MC2, under
+    two conditions) did not fit the 2-hour background-job limit on MPS. ARC 25-shot alone ran more than 80 min
+    without finishing (~3.5k-token contexts × 4 choices). Fix: `--tasks/--conditions` flags, one chunk per
+    job, resumable per (condition, task), and **ARC capped at 100 items** (deviation D7).
+  - **GSM8K strict-match = 0.107 at baseline** for Qwen2.5-3B-Instruct, far below its known ability. Strict-match
+    needs the few-shot `#### <n>` answer format, and an instruct model without its chat template often answers
+    "The answer is 72" instead. That is a formatting artifact, and ablation could change formatting, which would
+    confound the delta. Fix: record flexible-extract (last number in the answer) per item as `gsm8k_flexible` too,
+    and rerun GSM8K for both conditions. Report both; use flexible as the capability measure.
 
 ## 7. Safety practices
 
