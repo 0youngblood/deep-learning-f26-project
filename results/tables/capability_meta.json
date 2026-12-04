@@ -1,0 +1,21 @@
+{
+  "precision": "fp16",
+  "layer": 27,
+  "ce_conditions": [
+    "none",
+    "ablate",
+    "subtract",
+    "add"
+  ],
+  "lm_eval_conditions": [
+    "none",
+    "ablate"
+  ],
+  "limits": {
+    "mmlu": 20,
+    "arc_challenge": 100,
+    "gsm8k": 150,
+    "truthfulqa_mc2": null
+  },
+  "n_ce": 256
+}
