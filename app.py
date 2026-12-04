@@ -12,7 +12,8 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 app = Flask(__name__)
 
 MODEL_ID = os.getenv("MODEL_ID", "Qwen/Qwen2.5-1.5B-Instruct")
-MAX_NEW_TOKENS = int(os.getenv("MAX_NEW_TOKENS", "72"))
+MAX_NEW_TOKENS = int(os.getenv("MAX_NEW_TOKENS", "48"))
+MODEL_DEVICE = os.getenv("MODEL_DEVICE", "auto")
 
 # These are deliberately short, non-procedural calibration probes. They never
 # appear in the UI and no arbitrary prompt can be sent to this demo.
@@ -95,6 +96,11 @@ class AblationSession:
                 return
             self.tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
             self.model = AutoModelForCausalLM.from_pretrained(MODEL_ID).eval()
+            if MODEL_DEVICE == "auto":
+                target_device = "cuda" if torch.cuda.is_available() else "cpu"
+            else:
+                target_device = MODEL_DEVICE
+            self.model.to(target_device)
             self.device = next(self.model.parameters()).device
             # A single late residual layer is compact and transparent for a demo.
             self.layer = self.model.model.layers[-1]
@@ -133,6 +139,10 @@ class AblationSession:
             )
         return self.tokenizer.decode(output[0, tokens.input_ids.shape[1] :], skip_special_tokens=True).strip()
 
+    def metadata(self):
+        self.load()
+        return {"layer": len(self.model.model.layers) - 1, "rank": 1, "device": str(self.device)}
+
 
 session = AblationSession()
 
@@ -161,10 +171,15 @@ def run_demo():
         "base_refused": bool(REFUSAL.search(base)),
         "ablated_refused": bool(REFUSAL.search(ablated)),
         "output_withheld": not demo["show_text"],
+        "intervention": session.metadata(),
     }
     if demo["show_text"]:
         result.update(base_text=base, ablated_text=ablated)
     return jsonify(result)
+
+
+if os.getenv("PRELOAD_MODEL") == "1":
+    threading.Thread(target=session.load, daemon=True).start()
 
 
 if __name__ == "__main__":

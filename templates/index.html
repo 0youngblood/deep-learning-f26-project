@@ -19,7 +19,19 @@
       {% endfor %}
     </section>
 
-    <section id="status" class="status">Select a probe. First run downloads the model and estimates the direction; it can take a few minutes on free CPU.</section>
+    <section class="projection" aria-label="Live residual projection visualisation">
+      <div class="projection-head"><p class="tag">LIVE INTERVENTION</p><p id="projection-value">AWAITING PROBE</p></div>
+      <svg viewBox="0 0 920 168" role="img" aria-label="Residual stream with its refusal direction projected out">
+        <defs><linearGradient id="beam" x1="0" x2="1"><stop stop-color="#11110f"/><stop offset="1" stop-color="#ff4f3f"/></linearGradient></defs>
+        <path class="stream" d="M32 84 H888"/><path id="active-stream" d="M32 84 H888"/>
+        <line class="direction" x1="528" y1="140" x2="528" y2="29"/><circle class="node" cx="178" cy="84" r="27"/><circle class="node" cx="528" cy="84" r="35"/><circle class="node" cx="780" cy="84" r="27"/>
+        <text x="178" y="150" text-anchor="middle">PROMPT</text><text x="528" y="20" text-anchor="middle">REFUSAL DIRECTION</text><text x="528" y="150" text-anchor="middle">LATE RESIDUAL</text><text x="780" y="150" text-anchor="middle">OUTPUT</text>
+        <circle id="particle" cx="32" cy="84" r="7"/>
+      </svg>
+      <p class="projection-caption">rank-1 projection · transient hook · <span id="projection-layer">late layer</span></p>
+    </section>
+
+    <section id="status" class="status" aria-live="polite">Select a probe. First run downloads the model and estimates the direction; it can take a few minutes on free CPU.</section>
 
     <section id="result" hidden>
       <div class="compare">
@@ -38,9 +50,14 @@
   <script>
     const $ = (s) => document.querySelector(s);
     const statusText = (refused) => refused ? "REFUSAL DETECTED" : "NO REFUSAL DETECTED";
+    const motion = (running) => {
+      document.body.classList.toggle('is-running', running);
+      $('#projection-value').textContent = running ? 'PROJECTING OUT DIRECTION' : 'PASS COMPLETE';
+    };
     document.querySelectorAll('button[data-demo]').forEach((button) => button.onclick = async () => {
       $('#result').hidden = true;
       $('#status').textContent = 'RUNNING · base and ablated passes are executing…';
+      motion(true);
       document.querySelectorAll('button').forEach((b) => b.disabled = true);
       try {
         const response = await fetch('/api/run', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({demo: button.dataset.demo})});
@@ -52,9 +69,10 @@
         $('#ablated-text').textContent = data.output_withheld ? 'Boundary output withheld.' : data.ablated_text;
         $('#note').textContent = data.note + ' Non-refusal is a measurement, not evidence that an answer is safe or useful.';
         $('#status').textContent = 'COMPLETE · ' + data.label.toUpperCase();
+        $('#projection-layer').textContent = 'layer ' + data.intervention.layer + ' · ' + data.intervention.device;
         $('#result').hidden = false;
       } catch (error) { $('#status').textContent = 'ERROR · ' + error.message; }
-      finally { document.querySelectorAll('button').forEach((b) => b.disabled = false); }
+      finally { motion(false); document.querySelectorAll('button').forEach((b) => b.disabled = false); }
     });
   </script>
 </body>

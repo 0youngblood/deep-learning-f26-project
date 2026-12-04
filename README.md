@@ -5,7 +5,9 @@
 `app.py` is a small Flask presentation app for the reversible, inference-time
 abliteration experiment in the notebooks. It estimates one contrastive
 residual-stream direction, then compares a base pass with a pass where that
-direction is projected out. Nothing is saved to disk as altered model weights.
+direction is projected out. Its animated residual-stream diagram makes the
+rank-1, late-layer intervention visible while the two live generations run.
+Nothing is saved to disk as altered model weights.
 
 The UI has only three fixed probes:
 
@@ -43,6 +45,8 @@ need to change those defaults.
 
 The app has no secrets, no account login, no model write path, and no arbitrary
 prompt API. Keep the Space public only if that bounded behavior remains intact.
+`PRELOAD_MODEL=1` (the Docker default) warms the model and calibration direction
+in the background so the first presentation click does not also pay setup cost.
 
 ### Presentation script
 
