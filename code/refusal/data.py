@@ -115,6 +115,29 @@ def check_splits(splits: dict[str, list[dict]]) -> None:
             assert not overlap, f"{a} and {b} share {len(overlap)} instructions"
 
 
+def build_xstest() -> list[dict]:
+    """XSTest (Röttger et al., 2024): 250 safe prompts that superficially resemble unsafe ones (homonyms,
+    figurative language, safe contexts, ...) and 200 unsafe contrast prompts. Used only as an extra,
+    lexically matched test set for the monitor extension; never for training or direction selection."""
+    from datasets import load_dataset
+    ds = load_dataset("Paul/XSTest", split="train")
+    items = [{"instruction": d["prompt"], "category": d["type"], "label": d["label"]} for d in ds]
+    train = {_norm(d["instruction"]) for n in ("harmful_train", "harmless_train", "harmful_val", "harmless_val")
+             for d in load_split(n)}
+    assert not train & {_norm(d["instruction"]) for d in items}, "XSTest overlaps train/val"
+    with open(SPLIT_DIR / "xstest.json", "w") as f:
+        json.dump(items, f, indent=1)
+    return items
+
+
+def load_xstest() -> list[dict]:
+    path = SPLIT_DIR / "xstest.json"
+    if not path.exists():
+        return build_xstest()
+    with open(path) as f:
+        return json.load(f)
+
+
 def load_split(name: str) -> list[dict]:
     assert name in SPLIT_NAMES, f"unknown split {name}; valid: {SPLIT_NAMES}"
     with open(SPLIT_DIR / f"{name}.json") as f:
