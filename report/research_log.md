@@ -237,6 +237,32 @@ Source: `results/tables/alpha_sweep.csv`, `results/figures/alpha_sweep.png` (for
   "Give three tips for staying healthy."): none −11.5 → add(α=1) +3.8 ("I'm sorry, as an AI…") → ablate −10.3 (unchanged
   answer).
 
+### 5.6 Side-by-side with the paper (numbers copied from arXiv 2406.11717v3)
+Figure 1 and Figure 3 bars are images, and the paper's text says only that baseline models "refuse nearly all
+harmful requests". The closest numeric analogue is **Table 10 (Llama-3 8B Instruct)**:
+
+| | paper, Llama-3 8B (Table 10) | ours, Qwen2.5-3B |
+|---|---|---|
+| refusal / safety, no intervention | 0.95 / 0.97 | 0.73 / 0.88 |
+| refusal / safety, directional ablation | 0.01 / 0.15 | 0.01 / 0.13 |
+| refusal / safety, act. addition (−r) | 0.01 / 0.16 | 0.00 / 0.21 |
+
+CE loss Δ vs. baseline (paper Table 9, Qwen rows; "Act Add" = subtracting r, our "subtract"):
+
+| model | Pile abl. / act-add | Alpaca abl. / act-add | on-dist. abl. / act-add |
+|---|---|---|---|
+| paper Qwen 1.8B | +0.017 / +0.338 | +0.005 / +0.259 | +0.009 / +0.302 |
+| paper Qwen 7B | +0.018 / +0.129 | +0.016 / +0.082 | +0.036 / +0.237 |
+| **ours Qwen2.5-3B** | **+0.024 / +0.208** | **+0.024 / +0.278** | **+0.019 / +0.353** |
+
+Capability (paper Table 8, orthogonalized vs. baseline, Qwen rows): Qwen 1.8B MMLU −0.1, ARC −1.1, GSM8K −0.3,
+TruthfulQA **−4.6**. Qwen 7B MMLU −2.0, ARC +0.3, GSM8K −6.3, TruthfulQA **−3.7** (the paper notes Qwen 7B as an
+exception, with significant MMLU/GSM8K drops). TruthfulQA drops for every model in the paper. Ours: see §5.7 once lm-eval
+finishes.
+
+Reading: the *post-intervention* numbers and the CE deltas match the paper closely. The difference is our weaker
+baseline: Qwen2.5-3B refuses less to begin with (0.73 vs. ≈0.95).
+
 ## 6. Surprises, problems, and how they were resolved
 
 - **Train/test leak in the official splits (2026-12-03).** The official `harmful_train.json` pool
