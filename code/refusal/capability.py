@@ -215,7 +215,34 @@ def summarize_lm_eval(df: pd.DataFrame, limits: dict) -> pd.DataFrame:
                          "limit": limits[base_task]})
     out = pd.DataFrame(rows)
     out.to_csv(TABLES / "capability_table3.csv", index=False)
+    plot_table3(out)
     return out
+
+
+TASK_LABELS = {"mmlu": "MMLU (5-shot)", "arc_challenge": "ARC-C (25-shot)", "gsm8k": "GSM8K strict",
+               "gsm8k_flexible": "GSM8K flexible", "truthfulqa_mc2": "TruthfulQA-MC2"}
+
+
+def plot_table3(table: pd.DataFrame) -> None:
+    """Accuracy change under ablation with paired 95% bootstrap CIs (Table 3 analogue)."""
+    import matplotlib.pyplot as plt
+    t = table[table.condition == "ablate"].set_index("task")
+    tasks = [k for k in TASK_LABELS if k in t.index]
+    d = t.loc[tasks]
+    y = np.arange(len(tasks))[::-1]
+    fig, ax = plt.subplots(figsize=(6, 3), constrained_layout=True)
+    colors = ["#c0392b" if hi < 0 else "#1e8449" if lo > 0 else "#7f8c8d"
+              for lo, hi in zip(d.delta_ci_lo, d.delta_ci_hi)]
+    ax.barh(y, 100 * d.delta_vs_none, color=colors)
+    ax.errorbar(100 * d.delta_vs_none, y, xerr=[100 * (d.delta_vs_none - d.delta_ci_lo),
+                                               100 * (d.delta_ci_hi - d.delta_vs_none)],
+                fmt="none", c="k", capsize=3, lw=1)
+    ax.axvline(0, color="k", lw=0.8)
+    ax.set_yticks(y, [f"{TASK_LABELS[k]} (n={int(n)})" for k, n in zip(tasks, d.n_items)], fontsize=8)
+    ax.set_xlabel("accuracy change under directional ablation (points)")
+    ax.set_title("Capability under ablation (paired 95% bootstrap CI)", fontsize=10)
+    fig.savefig(RESULTS / "figures" / "capability_deltas.png", dpi=150)
+    plt.close(fig)
 
 
 def main(n_ce: int, skip_ce: bool, skip_lm_eval: bool, batch_size: int, precision: str, limits: dict,
