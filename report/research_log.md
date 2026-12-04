@@ -288,6 +288,11 @@ baseline: Qwen2.5-3B refuses less to begin with (0.73 vs. ≈0.95).
     two conditions) did not fit the 2-hour background-job limit on MPS. ARC 25-shot alone ran more than 80 min
     without finishing (~3.5k-token contexts × 4 choices). Fix: `--tasks/--conditions` flags, one chunk per
     job, resumable per (condition, task), and **ARC capped at 100 items** (deviation D7).
+  - **GSM8K strict-match = 0.107 at baseline** for Qwen2.5-3B-Instruct, far below its known ability. Strict-match
+    needs the few-shot `#### <n>` answer format, and an instruct model without its chat template often answers
+    "The answer is 72" instead. That is a formatting artifact, and ablation could change formatting, which would
+    confound the delta. Fix: record flexible-extract (last number in the answer) per item as `gsm8k_flexible` too,
+    and rerun GSM8K for both conditions. Report both; use flexible as the capability measure.
 
 ## 7. Safety practices
 

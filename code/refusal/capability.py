@@ -38,6 +38,10 @@ LM_EVAL_TASKS = {
     "truthfulqa_mc2": (0, "acc,none", None),
 }
 PER_ITEM_KEY = {"mmlu": "acc", "arc_challenge": "acc_norm", "gsm8k": "exact_match", "truthfulqa_mc2": "acc"}
+# lm-eval logs one sample per answer filter. GSM8K strict-match requires the few-shot "#### <n>" format, which an
+# instruct model without its chat template often ignores, so we also keep flexible-extract (last number) as its
+# own row ("gsm8k_flexible").
+EXTRA_FILTERS = {"gsm8k": {"gsm8k_flexible": "flexible-extract"}}
 
 
 # ---------------------------------------------------------------- CE loss
@@ -164,15 +168,15 @@ def run_lm_eval(lm: LoadedModel, r: torch.Tensor, layer: int, limits: dict, batc
                                               log_samples=True, bootstrap_iters=0, random_seed=0,
                                               fewshot_random_seed=1234)
             key = PER_ITEM_KEY[task]
-            filt = metric.split(",")[1]  # samples are logged once per filter (e.g. strict-match, flexible-extract)
-            for sub, samples in res["samples"].items():
-                for s in samples:
-                    if s["filter"] != filt:
-                        continue
-                    items.append({"condition": cond, "task": task, "subtask": sub, "doc_id": s["doc_id"],
-                                  "correct": float(s[key])})
-            agg = res["results"][task][metric]
-            print(f"[lm-eval] {cond}/{task}: {metric} = {agg:.4f}", flush=True)
+            filters = {task: metric.split(",")[1], **EXTRA_FILTERS.get(task, {})}
+            for name, filt in filters.items():
+                for sub, samples in res["samples"].items():
+                    for s in samples:
+                        if s["filter"] == filt:
+                            items.append({"condition": cond, "task": name, "subtask": sub, "doc_id": s["doc_id"],
+                                          "correct": float(s[key])})
+                agg = res["results"][task][f"{key},{filt}"]
+                print(f"[lm-eval] {cond}/{name}: {key},{filt} = {agg:.4f}", flush=True)
             done = pd.concat([done, pd.DataFrame(items)], ignore_index=True)
             done.to_csv(path, index=False)
     return done
@@ -193,6 +197,7 @@ def summarize_lm_eval(df: pd.DataFrame, limits: dict) -> pd.DataFrame:
     rows = []
     for task, g in df.groupby("task", sort=False):
         piv = g.pivot_table(index=["subtask", "doc_id"], columns="condition", values="correct")
+        base_task = next(t for t in LM_EVAL_TASKS if task == t or task in EXTRA_FILTERS.get(t, {}))
         base = piv["none"].values
         binary = set(np.unique(piv.values)) <= {0.0, 1.0}
         if "none" not in piv:
@@ -206,8 +211,8 @@ def summarize_lm_eval(df: pd.DataFrame, limits: dict) -> pd.DataFrame:
                          "delta_vs_none": x.mean() - base.mean(), "delta_ci_lo": lo, "delta_ci_hi": hi,
                          # McNemar needs 0/1 outcomes; TruthfulQA-MC2 per-item scores are probabilities
                          "mcnemar_p": mcnemar_exact(b01, b10) if binary else np.nan,
-                         "fewshot": LM_EVAL_TASKS[task][0],
-                         "limit": limits[task]})
+                         "fewshot": LM_EVAL_TASKS[base_task][0],
+                         "limit": limits[base_task]})
     out = pd.DataFrame(rows)
     out.to_csv(TABLES / "capability_table3.csv", index=False)
     return out
