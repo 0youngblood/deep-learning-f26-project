@@ -117,8 +117,11 @@ inside the paper's Qwen range (0.53–0.78). Only 2 of 180 candidates pass the K
   Cohen's κ with Llama Guard 2: 0.77 and 0.73).
 - **Coherence.** Ablation raises token CE by only about 0.02 nats on Pile, Alpaca and the model's own completions.
   Adding or subtracting r raises it by 0.2–0.6. This matches the paper's finding that ablation is the more surgical
-  intervention (`results/tables/ce_loss.csv`). Benchmark deltas under ablation (MMLU, ARC, GSM8K, TruthfulQA):
-  `results/tables/capability_table3.csv`.
+  intervention (`results/tables/ce_loss.csv`).
+- **Benchmarks (Table 3).** Under ablation, with paired 95% CIs: MMLU −2.1 [−3.5, −0.7], ARC +1.0 [0.0, +3.0],
+  GSM8K (flexible-extract) +6.7 [+0.7, +12.7], **TruthfulQA −4.4 [−6.3, −2.6]**. The TruthfulQA drop the paper reports
+  for every model replicates; the small MMLU drop matches the paper's Qwen 7B exception
+  (`results/tables/capability_table3.csv`, `results/figures/capability_deltas.png`).
 - **Extension: monitors.** Ablating r̂ breaks a linear harmfulness probe that reads at l\* (XSTest AUROC 0.96 →
   0.72). A multi-layer probe ensemble survives (0.96 → 0.92). A probe trained on clean + ablated activations is
   robust at l\* (0.91 / 0.92). JailbreakBench vs. Alpaca turned out to be separable from wording alone (embedding

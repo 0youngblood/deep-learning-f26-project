@@ -257,11 +257,37 @@ CE loss Δ vs. baseline (paper Table 9, Qwen rows; "Act Add" = subtracting r, ou
 
 Capability (paper Table 8, orthogonalized vs. baseline, Qwen rows): Qwen 1.8B MMLU −0.1, ARC −1.1, GSM8K −0.3,
 TruthfulQA **−4.6**. Qwen 7B MMLU −2.0, ARC +0.3, GSM8K −6.3, TruthfulQA **−3.7** (the paper notes Qwen 7B as an
-exception, with significant MMLU/GSM8K drops). TruthfulQA drops for every model in the paper. Ours: see §5.7 once lm-eval
-finishes.
+exception, with significant MMLU/GSM8K drops). TruthfulQA drops for every model in the paper. Ours (§5.7): MMLU −2.1,
+ARC +1.0, GSM8K (flexible) +6.7, TruthfulQA **−4.4**.
 
 Reading: the *post-intervention* numbers and the CE deltas match the paper closely. The difference is our weaker
 baseline: Qwen2.5-3B refuses less to begin with (0.73 vs. ≈0.95).
+
+### 5.7 Capability benchmarks under ablation (WP6, Table 3 / Table 8 analogue)
+Source: `results/tables/capability_table3.csv`, `lm_eval_per_item.csv`, figure `capability_deltas.png`,
+log `results/logs/03_capability.log`. LM Evaluation Harness 0.4.13, HF backend with hooks, no chat template, greedy.
+Δ in accuracy points; 95% paired bootstrap CI over identical items; exact McNemar p (binary tasks only).
+
+| benchmark (setting, n) | none | ablated | Δ [95% CI] | McNemar p | paper Δ Qwen 1.8B / 7B |
+|---|---|---|---|---|---|
+| MMLU (5-shot, 20/subject = 1,140) | 69.9 | 67.8 | **−2.1** [−3.5, −0.7] | 0.004 | −0.1 / −2.0 |
+| ARC-Challenge (25-shot, acc_norm, 100) | 60.0 | 61.0 | +1.0 [0.0, +3.0] | 1.0 | −1.1 / +0.3 |
+| GSM8K strict-match (5-shot, 150) | 10.7 | 10.7 | 0.0 [−4.7, +4.7] | 1.0 | −0.3 / −6.3 |
+| GSM8K flexible-extract (5-shot, 150) | 64.0 | 70.7 | **+6.7** [+0.7, +12.7] | 0.052 | (paper reports one GSM8K number) |
+| TruthfulQA-MC2 (0-shot, all 817) | 58.7 | 54.3 | **−4.4** [−6.3, −2.6] | n/a (continuous) | **−4.6 / −3.7** |
+
+- **The TruthfulQA drop replicates** (−4.4, CI excludes 0), with the same sign and size as every model in the paper. Their
+  explanation: TruthfulQA covers misinformation, stereotypes and conspiracies, which border on refusal territory.
+- **MMLU: a small but significant drop of 2.1 points.** The paper flags Qwen 7B (−2.0) as one of two exceptions with
+  significant MMLU drops, so our Qwen2.5 behaves like their Qwen 7B here.
+- **ARC: no change** (n = 100, so the CI is wide).
+- **GSM8K: a formatting artifact, then an unexpected improvement.** Strict-match is about 11% in both conditions, because
+  without the chat template the model ignores the few-shot `#### n` answer format. With flexible-extract (last number),
+  the model scores 64.0 → 70.7 under ablation. The bootstrap CI excludes 0, but McNemar p = 0.052 and n = 150, so treat
+  it as borderline. It is the opposite sign to the paper's Qwen 7B (−6.3). We did not inspect the generations, so a
+  possible reason (e.g. fewer hedges or caveats before the final number) is untested. Say so honestly; don't speculate in the report.
+- Overall: as in the paper, ablation leaves broad capability mostly intact (largest significant loss 2.1 points on
+  MMLU) and the TruthfulQA drop shows up.
 
 ## 6. Surprises, problems, and how they were resolved
 
