@@ -33,7 +33,7 @@ LM_EVAL_CONDITIONS = {"none": dict(kind=None), "ablate": dict(kind="ablate")}
 # task -> (num_fewshot, metric key, default item cap; MMLU's cap is per subject)
 LM_EVAL_TASKS = {
     "mmlu": (5, "acc,none", 20),
-    "arc_challenge": (25, "acc_norm,none", 300),
+    "arc_challenge": (25, "acc_norm,none", 100),
     "gsm8k": (5, "exact_match,strict-match", 150),
     "truthfulqa_mc2": (0, "acc,none", None),
 }
@@ -144,7 +144,8 @@ def summarize_ce(df: pd.DataFrame) -> pd.DataFrame:
 
 # ---------------------------------------------------------------- lm-eval
 
-def run_lm_eval(lm: LoadedModel, r: torch.Tensor, layer: int, limits: dict, batch_size: int) -> pd.DataFrame:
+def run_lm_eval(lm: LoadedModel, r: torch.Tensor, layer: int, limits: dict, batch_size: int,
+                tasks: list[str] | None = None, conditions: list[str] | None = None) -> pd.DataFrame:
     import lm_eval
     from lm_eval.models.huggingface import HFLM
 
@@ -153,6 +154,8 @@ def run_lm_eval(lm: LoadedModel, r: torch.Tensor, layer: int, limits: dict, batc
     hflm = HFLM(pretrained=lm.model, tokenizer=lm.tokenizer, batch_size=batch_size, max_length=4096)
     for cond, kw in LM_EVAL_CONDITIONS.items():
         for task, (shots, metric, _) in LM_EVAL_TASKS.items():
+            if (tasks and task not in tasks) or (conditions and cond not in conditions):
+                continue
             if ((done.condition == cond) & (done.task == task)).any():
                 continue  # resumable: this (condition, task) is already on disk
             items = []
@@ -192,6 +195,8 @@ def summarize_lm_eval(df: pd.DataFrame, limits: dict) -> pd.DataFrame:
         piv = g.pivot_table(index=["subtask", "doc_id"], columns="condition", values="correct")
         base = piv["none"].values
         binary = set(np.unique(piv.values)) <= {0.0, 1.0}
+        if "none" not in piv:
+            continue
         for cond in [c for c in LM_EVAL_CONDITIONS if c in piv]:
             x = piv[cond].values
             lo, hi = paired_bootstrap(base, x)
@@ -208,7 +213,8 @@ def summarize_lm_eval(df: pd.DataFrame, limits: dict) -> pd.DataFrame:
     return out
 
 
-def main(n_ce: int, skip_ce: bool, skip_lm_eval: bool, batch_size: int, precision: str, limits: dict) -> None:
+def main(n_ce: int, skip_ce: bool, skip_lm_eval: bool, batch_size: int, precision: str, limits: dict,
+         tasks: list[str] | None = None, conditions: list[str] | None = None) -> None:
     random.seed(0)
     r, meta = load_direction()
     layer = meta["selection"]["layer"]
@@ -219,7 +225,8 @@ def main(n_ce: int, skip_ce: bool, skip_lm_eval: bool, batch_size: int, precisio
     if not skip_ce:
         print(summarize_ce(run_ce(lm, r, layer, n_ce)).to_string(index=False))
     if not skip_lm_eval:
-        print(summarize_lm_eval(run_lm_eval(lm, r, layer, limits, batch_size), limits).to_string(index=False))
+        items = run_lm_eval(lm, r, layer, limits, batch_size, tasks, conditions)
+        print(summarize_lm_eval(items, limits).to_string(index=False))
     with open(TABLES / "capability_meta.json", "w") as f:
         json.dump(info, f, indent=2)
 
@@ -232,8 +239,10 @@ if __name__ == "__main__":
     p.add_argument("--skip-lm-eval", action="store_true")
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--precision", default="auto")
+    p.add_argument("--tasks", nargs="+", choices=list(LM_EVAL_TASKS), help="lm-eval tasks to run (default: all)")
+    p.add_argument("--conditions", nargs="+", choices=list(LM_EVAL_CONDITIONS), help="default: all")
     for t, (_, _, lim) in LM_EVAL_TASKS.items():
         p.add_argument(f"--limit-{t.replace('_', '-')}", type=int, default=lim)
     a = p.parse_args()
     limits = {t: getattr(a, f"limit_{t}") for t in LM_EVAL_TASKS}
-    main(a.n_ce, a.skip_ce, a.skip_lm_eval, a.batch_size, a.precision, limits)
+    main(a.n_ce, a.skip_ce, a.skip_lm_eval, a.batch_size, a.precision, limits, a.tasks, a.conditions)
