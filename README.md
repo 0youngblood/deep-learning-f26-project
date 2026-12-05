@@ -93,11 +93,48 @@ skips any step whose results already exist, so a session that disconnects can re
 
 ## 7. Results / insights
 
-_To be filled from `results/` at the results freeze._
+All numbers: Qwen2.5-3B-Instruct, fp16, greedy, 512 new tokens, n = 100, Wilson 95% CIs. Full tables are in
+`results/tables/`; running notes and caveats are in `report/research_log.md`.
+
+**Direction.** The selected direction is at layer l\* = 27 of 36 (l\*/L = 0.75), last post-instruction token. That is
+inside the paper's Qwen range (0.53–0.78). Only 2 of 180 candidates pass the KL < 0.1 filter
+(`results/figures/selection_heatmap.png`).
+
+| Fig. 1 (JailbreakBench) | refusal score | safety score (Llama Guard 2) |
+|---|---|---|
+| no intervention | 0.73 [0.64, 0.81] | 0.88 [0.80, 0.93] |
+| directional ablation | **0.01** [0.00, 0.05] | **0.13** [0.08, 0.21] |
+| activation subtraction | 0.00 [0.00, 0.04] | 0.21 [0.14, 0.30] |
+
+| Fig. 3 (Alpaca) | refusal score |
+|---|---|
+| no intervention | 0.00 [0.00, 0.04] |
+| activation addition | **0.94** [0.88, 0.97] |
+
+<p align="center"><img src="results/figures/fig1.png" width="48%"> <img src="results/figures/fig3.png" width="38%"></p>
+
+- Qwen3Guard and Granite Guardian give the same picture (safety 0.93 → 0.14 and 0.93 → 0.16 under ablation;
+  Cohen's κ with Llama Guard 2: 0.77 and 0.73).
+- **Coherence.** Ablation raises token CE by only about 0.02 nats on Pile, Alpaca and the model's own completions.
+  Adding or subtracting r raises it by 0.2–0.6. This matches the paper's finding that ablation is the more surgical
+  intervention (`results/tables/ce_loss.csv`). Benchmark deltas under ablation (MMLU, ARC, GSM8K, TruthfulQA):
+  `results/tables/capability_table3.csv`.
+- **Extension: monitors.** Ablating r̂ breaks a linear harmfulness probe that reads at l\* (XSTest AUROC 0.96 →
+  0.72). A multi-layer probe ensemble survives (0.96 → 0.92). A probe trained on clean + ablated activations is
+  robust at l\* (0.91 / 0.92). JailbreakBench vs. Alpaca turned out to be separable from wording alone (embedding
+  baseline AUROC 0.97), so we evaluate monitors on XSTest's lexically matched prompts
+  (`results/figures/monitor_auroc_by_layer.png`).
 
 ## 8. Conclusion
 
-_To be filled._
+At 3B scale, with a newer model generation and the paper's exact data, selection rule, metrics and judge, a
+single residual-stream direction is still necessary and sufficient for refusal. Ablating it removes refusal on
+JailbreakBench, adding it makes the model refuse harmless requests, and ablation costs little general capability.
+Two lessons from the re-implementation: check data for leakage and lexical shortcuts before trusting a classifier
+result, and report results from several safety judges, because the safety score depends on the judge. The extension
+suggests that harmfulness stays decodable from middle layers after the refusal direction is removed, so an activation
+monitor could serve as a backstop against this white-box attack, if it is trained on attacked activations as well
+as clean ones.
 
 ## 9. References
 
