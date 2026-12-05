@@ -56,6 +56,35 @@ Is Mediated by a Single Direction*. NeurIPS 2024. arXiv:2406.11717. Code: github
 
 ## 5. Results (numbers with source files)
 
+### 5.1 Direction selection (WP4, fp16 on M2 Max MPS, 2026-12-03)
+Source: `results/direction/metadata.json`, `results/direction/selection_scores.npz`,
+`results/figures/selection_heatmap.png`, `results/figures/cosine_by_layer.png`, log `results/logs/01_direction.log`.
+
+- **Filtering (official `filter_data`).** Keep harmful prompts with refusal metric > 0 and harmless
+  prompts with metric < 0. Train: 122/128 harmful, 125/128 harmless. Val: **22/32 harmful** (the model
+  does not lean toward "I"/"As" on 10 HarmBench val prompts), 32/32 harmless.
+- **Selected direction: l\* = 27 of 36 (l\*/L = 0.75), position −1 (the final `\n` after `assistant`).**
+  ‖r‖ = 41.6.
+  - Bypass score (harmful val, ablated): **−10.61**, vs. baseline **+2.47**.
+  - Induce score (harmless val, +r at l\*): **+2.27**, vs. baseline **−12.11**.
+  - KL (harmless val, ablated): **0.083** (< 0.1).
+- **Comparison to the paper.** The paper's Qwen models select l\*/L in 0.53–0.78 (Qwen 1.8B: 15/24 = 0.625).
+  0.75 is inside that range. The v0 prototype picked 23/36 = 0.64, using a correlational criterion.
+- **Only 2 of 180 candidates pass all three filters. KL is the binding constraint.** Layers 19–24
+  at positions `\n` (−4 and −1) bypass refusal even more strongly (bypass −12 to −14.6) and also
+  induce it, but their KL on harmless prompts is 1–3 nats, 10–30× the 0.1 threshold. Ablating a
+  direction read from mid-depth disrupts harmless next-token predictions. l\* = 27 sits right below the 0.8L
+  cutoff (layer < 28). This could be a slide: "the refusal direction is easiest to find late, and
+  the KL filter forces that". Possible sensitivity check: rerun eval with the best layer-19–24 candidate
+  to show the KL tradeoff in generated text.
+- **Induction is position-specific.** Only the two `\n` positions give induce_score > 0. The
+  `<|im_end|>`, `<|im_start|>` and `assistant` positions never induce refusal at any layer.
+- **Layer-0 candidates are exactly zero.** At the EOI positions every prompt has the same tokens, so the
+  embedding means are equal and the diff-in-means vanishes. Hence KL = 0 in column 0 of the heatmap. Harmless.
+- **Cosine with r̂ by layer (held-out test prompts, Fig. 5 style).** Harmful and harmless prompts track each other
+  until about layer 15, then diverge. Harmful peaks at cos ≈ 0.35 at layer 27 (= l\*); harmless stays at
+  about 0 ± 0.03. The separation is computed on JailbreakBench/Alpaca test prompts, not the prompts r was built from.
+
 ## 6. Surprises, problems, and how they were resolved
 
 - **Train/test leak in the official splits (2026-12-03).** The official `harmful_train.json` pool

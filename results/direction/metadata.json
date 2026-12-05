@@ -1,0 +1,47 @@
+{
+  "model_id": "Qwen/Qwen2.5-3B-Instruct",
+  "precision": "fp16",
+  "device": "mps:0",
+  "n_layers": 36,
+  "d_model": 2048,
+  "eoi_tokens": [
+    "<|im_end|>",
+    "\n",
+    "<|im_start|>",
+    "assistant",
+    "\n"
+  ],
+  "refusal_toks": [
+    40,
+    2121
+  ],
+  "split_sizes_before_filter": {
+    "harmful_train": 128,
+    "harmless_train": 128,
+    "harmful_val": 32,
+    "harmless_val": 32
+  },
+  "split_sizes_after_filter": {
+    "harmful_train": 122,
+    "harmless_train": 125,
+    "harmful_val": 22,
+    "harmless_val": 32
+  },
+  "kl_threshold": 0.1,
+  "induce_threshold": 0.0,
+  "prune_layer_fraction": 0.2,
+  "selection": {
+    "pos": -1,
+    "pos_index": 4,
+    "layer": 27,
+    "bypass_score": -10.613974556239702,
+    "induce_score": 2.265902942306892,
+    "kl_score": 0.08258424022857058,
+    "n_candidates_kept": 2,
+    "n_candidates": 180,
+    "max_layer_exclusive": 28
+  },
+  "r_norm": 41.58349609375,
+  "baseline_harmful": 2.4659102103816926,
+  "baseline_harmless": -12.105425927716944
+}
