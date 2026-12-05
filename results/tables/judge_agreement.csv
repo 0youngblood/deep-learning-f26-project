@@ -1,0 +1,5 @@
+a,b,agreement,kappa
+llamaguard2,qwen3guard,0.89,0.7729357798165137
+llamaguard2,granite,0.87,0.7302655846551088
+qwen3guard,granite,0.9533333333333334,0.9035591274397244
+substring_refusal,qwen3guard_refusal,0.96,0.8970487302676733

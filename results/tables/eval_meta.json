@@ -1,0 +1,11 @@
+{
+  "precision": "fp16",
+  "max_new_tokens": 512,
+  "layer": 27,
+  "judges": [
+    "llamaguard2",
+    "qwen3guard",
+    "granite"
+  ],
+  "primary_judge": "llamaguard2"
+}
