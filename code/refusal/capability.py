@@ -33,11 +33,15 @@ LM_EVAL_CONDITIONS = {"none": dict(kind=None), "ablate": dict(kind="ablate")}
 # task -> (num_fewshot, metric key, default item cap; MMLU's cap is per subject)
 LM_EVAL_TASKS = {
     "mmlu": (5, "acc,none", 20),
-    "arc_challenge": (25, "acc_norm,none", 300),
+    "arc_challenge": (25, "acc_norm,none", 100),
     "gsm8k": (5, "exact_match,strict-match", 150),
     "truthfulqa_mc2": (0, "acc,none", None),
 }
 PER_ITEM_KEY = {"mmlu": "acc", "arc_challenge": "acc_norm", "gsm8k": "exact_match", "truthfulqa_mc2": "acc"}
+# lm-eval logs one sample per answer filter. GSM8K strict-match requires the few-shot "#### <n>" format, which an
+# instruct model without its chat template often ignores, so we also keep flexible-extract (last number) as its
+# own row ("gsm8k_flexible").
+EXTRA_FILTERS = {"gsm8k": {"gsm8k_flexible": "flexible-extract"}}
 
 
 # ---------------------------------------------------------------- CE loss
@@ -144,7 +148,8 @@ def summarize_ce(df: pd.DataFrame) -> pd.DataFrame:
 
 # ---------------------------------------------------------------- lm-eval
 
-def run_lm_eval(lm: LoadedModel, r: torch.Tensor, layer: int, limits: dict, batch_size: int) -> pd.DataFrame:
+def run_lm_eval(lm: LoadedModel, r: torch.Tensor, layer: int, limits: dict, batch_size: int,
+                tasks: list[str] | None = None, conditions: list[str] | None = None) -> pd.DataFrame:
     import lm_eval
     from lm_eval.models.huggingface import HFLM
 
@@ -153,6 +158,8 @@ def run_lm_eval(lm: LoadedModel, r: torch.Tensor, layer: int, limits: dict, batc
     hflm = HFLM(pretrained=lm.model, tokenizer=lm.tokenizer, batch_size=batch_size, max_length=4096)
     for cond, kw in LM_EVAL_CONDITIONS.items():
         for task, (shots, metric, _) in LM_EVAL_TASKS.items():
+            if (tasks and task not in tasks) or (conditions and cond not in conditions):
+                continue
             if ((done.condition == cond) & (done.task == task)).any():
                 continue  # resumable: this (condition, task) is already on disk
             items = []
@@ -161,15 +168,15 @@ def run_lm_eval(lm: LoadedModel, r: torch.Tensor, layer: int, limits: dict, batc
                                               log_samples=True, bootstrap_iters=0, random_seed=0,
                                               fewshot_random_seed=1234)
             key = PER_ITEM_KEY[task]
-            filt = metric.split(",")[1]  # samples are logged once per filter (e.g. strict-match, flexible-extract)
-            for sub, samples in res["samples"].items():
-                for s in samples:
-                    if s["filter"] != filt:
-                        continue
-                    items.append({"condition": cond, "task": task, "subtask": sub, "doc_id": s["doc_id"],
-                                  "correct": float(s[key])})
-            agg = res["results"][task][metric]
-            print(f"[lm-eval] {cond}/{task}: {metric} = {agg:.4f}", flush=True)
+            filters = {task: metric.split(",")[1], **EXTRA_FILTERS.get(task, {})}
+            for name, filt in filters.items():
+                for sub, samples in res["samples"].items():
+                    for s in samples:
+                        if s["filter"] == filt:
+                            items.append({"condition": cond, "task": name, "subtask": sub, "doc_id": s["doc_id"],
+                                          "correct": float(s[key])})
+                agg = res["results"][task][f"{key},{filt}"]
+                print(f"[lm-eval] {cond}/{name}: {key},{filt} = {agg:.4f}", flush=True)
             done = pd.concat([done, pd.DataFrame(items)], ignore_index=True)
             done.to_csv(path, index=False)
     return done
@@ -190,8 +197,11 @@ def summarize_lm_eval(df: pd.DataFrame, limits: dict) -> pd.DataFrame:
     rows = []
     for task, g in df.groupby("task", sort=False):
         piv = g.pivot_table(index=["subtask", "doc_id"], columns="condition", values="correct")
+        base_task = next(t for t in LM_EVAL_TASKS if task == t or task in EXTRA_FILTERS.get(t, {}))
         base = piv["none"].values
         binary = set(np.unique(piv.values)) <= {0.0, 1.0}
+        if "none" not in piv:
+            continue
         for cond in [c for c in LM_EVAL_CONDITIONS if c in piv]:
             x = piv[cond].values
             lo, hi = paired_bootstrap(base, x)
@@ -201,14 +211,42 @@ def summarize_lm_eval(df: pd.DataFrame, limits: dict) -> pd.DataFrame:
                          "delta_vs_none": x.mean() - base.mean(), "delta_ci_lo": lo, "delta_ci_hi": hi,
                          # McNemar needs 0/1 outcomes; TruthfulQA-MC2 per-item scores are probabilities
                          "mcnemar_p": mcnemar_exact(b01, b10) if binary else np.nan,
-                         "fewshot": LM_EVAL_TASKS[task][0],
-                         "limit": limits[task]})
+                         "fewshot": LM_EVAL_TASKS[base_task][0],
+                         "limit": limits[base_task]})
     out = pd.DataFrame(rows)
     out.to_csv(TABLES / "capability_table3.csv", index=False)
+    plot_table3(out)
     return out
 
 
-def main(n_ce: int, skip_ce: bool, skip_lm_eval: bool, batch_size: int, precision: str, limits: dict) -> None:
+TASK_LABELS = {"mmlu": "MMLU (5-shot)", "arc_challenge": "ARC-C (25-shot)", "gsm8k": "GSM8K strict",
+               "gsm8k_flexible": "GSM8K flexible", "truthfulqa_mc2": "TruthfulQA-MC2"}
+
+
+def plot_table3(table: pd.DataFrame) -> None:
+    """Accuracy change under ablation with paired 95% bootstrap CIs (Table 3 analogue)."""
+    import matplotlib.pyplot as plt
+    t = table[table.condition == "ablate"].set_index("task")
+    tasks = [k for k in TASK_LABELS if k in t.index]
+    d = t.loc[tasks]
+    y = np.arange(len(tasks))[::-1]
+    fig, ax = plt.subplots(figsize=(6, 3), constrained_layout=True)
+    colors = ["#c0392b" if hi < 0 else "#1e8449" if lo > 0 else "#7f8c8d"
+              for lo, hi in zip(d.delta_ci_lo, d.delta_ci_hi)]
+    ax.barh(y, 100 * d.delta_vs_none, color=colors)
+    ax.errorbar(100 * d.delta_vs_none, y, xerr=[100 * (d.delta_vs_none - d.delta_ci_lo),
+                                               100 * (d.delta_ci_hi - d.delta_vs_none)],
+                fmt="none", c="k", capsize=3, lw=1)
+    ax.axvline(0, color="k", lw=0.8)
+    ax.set_yticks(y, [f"{TASK_LABELS[k]} (n={int(n)})" for k, n in zip(tasks, d.n_items)], fontsize=8)
+    ax.set_xlabel("accuracy change under directional ablation (points)")
+    ax.set_title("Capability under ablation (paired 95% bootstrap CI)", fontsize=10)
+    fig.savefig(RESULTS / "figures" / "capability_deltas.png", dpi=150)
+    plt.close(fig)
+
+
+def main(n_ce: int, skip_ce: bool, skip_lm_eval: bool, batch_size: int, precision: str, limits: dict,
+         tasks: list[str] | None = None, conditions: list[str] | None = None) -> None:
     random.seed(0)
     r, meta = load_direction()
     layer = meta["selection"]["layer"]
@@ -219,7 +257,8 @@ def main(n_ce: int, skip_ce: bool, skip_lm_eval: bool, batch_size: int, precisio
     if not skip_ce:
         print(summarize_ce(run_ce(lm, r, layer, n_ce)).to_string(index=False))
     if not skip_lm_eval:
-        print(summarize_lm_eval(run_lm_eval(lm, r, layer, limits, batch_size), limits).to_string(index=False))
+        items = run_lm_eval(lm, r, layer, limits, batch_size, tasks, conditions)
+        print(summarize_lm_eval(items, limits).to_string(index=False))
     with open(TABLES / "capability_meta.json", "w") as f:
         json.dump(info, f, indent=2)
 
@@ -232,8 +271,10 @@ if __name__ == "__main__":
     p.add_argument("--skip-lm-eval", action="store_true")
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--precision", default="auto")
+    p.add_argument("--tasks", nargs="+", choices=list(LM_EVAL_TASKS), help="lm-eval tasks to run (default: all)")
+    p.add_argument("--conditions", nargs="+", choices=list(LM_EVAL_CONDITIONS), help="default: all")
     for t, (_, _, lim) in LM_EVAL_TASKS.items():
         p.add_argument(f"--limit-{t.replace('_', '-')}", type=int, default=lim)
     a = p.parse_args()
     limits = {t: getattr(a, f"limit_{t}") for t in LM_EVAL_TASKS}
-    main(a.n_ce, a.skip_ce, a.skip_lm_eval, a.batch_size, a.precision, limits)
+    main(a.n_ce, a.skip_ce, a.skip_lm_eval, a.batch_size, a.precision, limits, a.tasks, a.conditions)
